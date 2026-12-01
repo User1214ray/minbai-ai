@@ -7,6 +7,8 @@ import time
 from urllib.parse import urlsplit
 import httpx
 
+from explanations import ca_bundle
+
 CACHE = OrderedDict()
 PENDING = {}
 ENDPOINT = "https://developer.zhihu.com/api/v1/content/zhihu_search"
@@ -53,7 +55,7 @@ async def official_search(term):
     if not secret:
         return outcome("unavailable","本站尚未配置知乎官方授权，可继续阅读本地解释。")
     try:
-        async with asyncio.timeout(8), httpx.AsyncClient(timeout=7) as client:
+        async with asyncio.timeout(8), httpx.AsyncClient(timeout=7, verify=ca_bundle()) as client:
             response = await client.get(ENDPOINT,params={"Query":term,"Count":10},
                                         headers=auth_headers(secret))
             if response.status_code in (401,403):

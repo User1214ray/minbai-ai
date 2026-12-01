@@ -155,12 +155,12 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
     setFailure('');
   }
   function hoverOpen(concept, paragraph, event) {
-    if (event.pointerType !== 'mouse' || !matchMedia('(hover:hover)').matches) return;
+    if (event.pointerType !== 'mouse') return;
     clearTimeout(hover.current);
     clearTimeout(delay.current);
     if (active?.pinned) return;
     const anchor = event.currentTarget;
-    hover.current = setTimeout(()=>openCard(concept,paragraph,anchor,false),400);
+    hover.current = setTimeout(()=>openCard(concept,paragraph,anchor,false),220);
   }
   function scheduleClose(event) {
     if (event.pointerType !== 'mouse' || active?.pinned) return;

@@ -33,6 +33,13 @@ try {
 
     const term = page.locator('#paragraph-1 button').filter({hasText:/^缓存$/}).first();
     if (mobile) {
+      // A mouse can hover even when touch is the primary input, including in a narrow pane.
+      await term.hover();
+      const hoverCard = page.locator('#concept-card');
+      await hoverCard.waitFor({timeout:2500});
+      assert.equal(await hoverCard.evaluate(el => getComputedStyle(el).position), 'fixed');
+      await page.keyboard.press('Escape');
+      await hoverCard.waitFor({state:'hidden'});
       await term.tap();
       const sheet = page.getByRole('dialog').filter({hasText:'在这篇文章里'}).first();
       await sheet.waitFor();

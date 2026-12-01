@@ -54,8 +54,5 @@ button.concept-term:hover, button.concept-term[aria-expanded="true"] {background
   max-height: 8em; overflow: auto; white-space: pre-wrap}
 .help-panel [role="status"]:not(:empty){margin-top:14px}.help-panel h4{margin:18px 0 6px}
 @media (max-width: 760px) {
-  .concept-card {position: static; width: auto; max-height: none; overflow: visible; box-shadow: none;
-    border: 0; padding: 0}
-  .concept-card header {position: static; padding: 0 0 6px}
   .reader-paragraph{scroll-margin:120px}
 }

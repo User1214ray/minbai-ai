@@ -25,6 +25,9 @@ try {
     await route.fulfill({json:{status:'ok',plain:'图中是一段缓存说明',contextual:'合成图像解释',example:'',transcript:'缓存',uncertainty:'无'}});
   });
   await page.goto(base,{waitUntil:'networkidle'});
+  await page.getByRole('heading',{name:'把难懂的，慢慢读懂。'}).waitFor();
+  await page.getByRole('button',{name:'试读一篇示例'}).click();
+  await page.getByRole('heading',{name:'为什么第二次打开网页更快？',exact:true}).waitFor();
   await page.getByRole('heading',{name:'语音与屏幕助手',exact:true}).waitFor();
 
   await page.getByRole('button',{name:'发送指令',exact:true}).click();

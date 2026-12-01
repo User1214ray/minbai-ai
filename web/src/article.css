@@ -1,44 +1,61 @@
 .article-reader h2 {
-  font: 650 clamp(1.65rem, 3vw, 2.4rem)/1.4 "STIX Two Text","Songti SC",SimSun,serif;
-  letter-spacing: -.035em;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
   overflow-wrap: anywhere;
-  margin: 0 0 12px;
+  margin: 0 0 6px;
 }
-.article-options, .concept-card header {
+.article-options {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  margin-bottom: 6px;
 }
-.article-options {color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 12px}
 .article-options label {display: inline-flex; align-items: center; gap: 6px; min-height: 44px}
-.article-prose {font-size: var(--reader-font-size); line-height: var(--reader-line-height); padding-block: 8px}
-.reader-paragraph {white-space: pre-wrap; overflow-wrap: anywhere; margin: 1em 0; scroll-margin: 20px}
+.article-prose {font-size: var(--reader-font-size); line-height: var(--reader-line-height);
+  letter-spacing: var(--reader-tracking, 0); padding-block: 8px}
+.reader-paragraph {white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--reader-para, 1em);
+  scroll-margin: 90px; border-radius: 8px; padding: 2px 4px; margin-left: -4px; margin-right: -4px;
+  transition: background-color .2s}
+.studio .reader-paragraph.is-current{background:var(--brand-soft)}
 button.concept-term {
   display: inline; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 2px;
-  background: transparent; color: var(--accent); font: inherit;
-  text-decoration: underline dotted; text-underline-offset: .22em; text-decoration-thickness: 1.5px;
+  background: var(--brand-soft); color: var(--brand-deep); font: inherit; cursor: pointer;
 }
-button.concept-term:hover,button.concept-term[aria-expanded=true] {background: #e0ead9}
+button.concept-term:hover, button.concept-term[aria-expanded="true"] {background: #D7E4FD}
 .concept-card {
-  position: fixed; z-index: 5; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
-  border-top: 3px solid var(--accent); border-radius: 10px; padding: 15px 18px;
-  width: min(370px,calc(100vw - 16px)); max-height: min(58dvh,440px); overflow: auto;
-  box-shadow: 0 8px 32px #162c2329; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere;
+  position: fixed; z-index: 35; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--card-radius); padding: 14px 16px;
+  width: min(360px, calc(100vw - 20px)); max-height: min(58dvh, 460px); overflow: auto;
+  box-shadow: 0 10px 40px #1f232924; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere;
 }
-.concept-card header {position: sticky; top: -15px; background: var(--paper); padding: 5px 0; align-items: flex-start}
+.concept-card header {position: sticky; top: -14px; background: var(--paper); padding: 6px 0 8px;
+  display: flex; justify-content: space-between; gap: 8px; z-index: 2; align-items: flex-start}
 .concept-card header button {min-height: 40px}
 .concept-card small {color: var(--muted)}
-.concept-card h3 {margin: 0; font-size: 22px}
-.concept-card h4 {margin: 10px 0 3px; font-size: 14px; color: var(--accent)}
-.concept-card p {margin: 0 0 8px}.concept-plain {font-weight: 600}
-.concept-card blockquote {margin: 3px 0 8px; border-left: 2px solid var(--line); padding-left: 8px; color: var(--muted)}
+.concept-card h3 {margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px}
+.concept-card h3 img{width:30px;height:30px;object-fit:contain;flex-shrink:0}
+.concept-card h4 {margin: 12px 0 4px; font-size: 14px; color: var(--brand-deep)}
+.concept-card p {margin: 0 0 8px}
+.concept-plain {font-weight: 600}
+.concept-card blockquote {margin: 2px 0 8px; border-left: 2px solid var(--line); padding-left: 8px; color: var(--muted)}
+.concept-card details summary{cursor:pointer;color:var(--brand-deep);font-size:14px;padding:2px 0}
 .passage-picker {margin: 12px 0; color: var(--muted); font-size: 14px}
 .passage-picker summary {cursor: pointer; padding: 8px 0}
 .passage-picker ol {padding-left: 22px}.passage-picker li {margin-block: 4px}
-.article-reader .help-panel {margin-top: 12px}
-@media (max-width: 640px), (hover: none) {
-  .concept-card {left: 8px !important;
-    width: calc(100vw - 16px); max-height: 45dvh; padding: 12px 15px}
-  .concept-card header {top: -12px}
+.article-reader .help-panel {margin-top: 12px; padding: 18px; border: 1px solid var(--line);
+  border-radius: var(--card-radius); background: var(--soft)}
+.help-panel blockquote {margin: 14px 0; padding-left: 12px; border-left: 2px solid var(--brand);
+  max-height: 8em; overflow: auto; white-space: pre-wrap}
+.help-panel [role="status"]:not(:empty){margin-top:14px}.help-panel h4{margin:18px 0 6px}
+@media (max-width: 760px) {
+  .concept-card {position: static; width: auto; max-height: none; overflow: visible; box-shadow: none;
+    border: 0; padding: 0}
+  .concept-card header {position: static; padding: 0 0 6px}
+  .reader-paragraph{scroll-margin:120px}
 }

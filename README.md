@@ -1,8 +1,8 @@
 # 明白 AI · 阅读工作台 / Mingbai AI Reader
 
-一个从原文开始的认知辅助工具。粘贴文章或打开示例，按自己的需要查看术语、阅读段落、请求例子或换一种解释；也可以按住麦克风说话，或圈选一张截图来提问。项目独立于上层目录的旧版。
+一个从原文开始的认知辅助工具。粘贴文章或打开示例，在原文与简明版之间切换；点击难词查看结合语境的解释，或“再简单一点”；也可以按住麦克风说话，或圈选一张截图来提问。项目独立于上层目录的旧版。
 
-A reading workspace built around the original text. Open an article, inspect a concept in context, or ask for a different explanation. The Web build also accepts a spoken command and one user-approved screenshot. This rebuild runs separately from the legacy application.
+A reading workspace built around the original text. Switch between the original and a plain-language version, open a term card in context, ask for a simpler explanation, or use the voice command and one confirmed screenshot. This rebuild runs separately from the legacy application.
 
 ## 本地运行 / Run locally
 
@@ -46,12 +46,13 @@ docker run --rm -p 127.0.0.1:8091:8091 --env-file ./server/.env mingbai-reader
 
 ## 演示路线 / Demo
 
-1. 打开首篇示例。悬停或点按“缓存”，阅读文中含义，再关闭卡片继续阅读。 / Open the cache article, inspect the marked term and return to the same passage.
-2. 选中一句话，或用键盘打开段落解释。选择因果、原理或举例。点击请求后才发送片段。 / Select text or use the keyboard-accessible paragraph action, pick a mode, then explicitly request an explanation.
-3. 在解释下选择“还不明白”或“需要举例”。尝试“用熟悉的领域解释”，输入一个熟悉领域，查看映射及其边界。 / Use natural feedback, or supply a familiar domain to explore an analogy and its limits.
-4. 在概念卡中单独请求知乎资料，查看原始链接或服务状态。 / Request Zhihu material separately in a card and inspect the original links or service status.
-5. 选中一段话后打开“语音与屏幕助手”，说“举个例子”或“用烹饪来解释”。也可以共享屏幕取一帧或导入截图，圈选区域、确认后请求解释，再朗读回答。随时点“全部停止”释放麦克风、截图和朗读。 / Select a passage, then use the assistant with a spoken command or one confirmed screenshot, and read the answer aloud.
-6. 导入自己的 .txt，调整字号、行距、对比度，展开文章结构图。到“隐私与数据”清空本次阅读。 / Import a text file, adjust the display, explore the article tree and clear the session from the privacy dialog.
+1. 打开开始页，粘贴一段原文或从 .txt 导入，也可以先“试读一篇示例”。 / Open the start page, paste or import an article, or try a sample.
+2. 在“原文 / 简明版”之间切换。简明版按段落对齐，保留关键数字与条件，标注为 AI 整理。 / Switch between the original and the paragraph-aligned plain version.
+3. 悬停或点按“缓存”，阅读文中含义，可“再简单一点”或“举个例子”。手机使用底部面板，关闭后回到原位置。 / Hover or tap the marked term, then ask for a simpler wording or an example.
+4. 打开“阅读设置”：字号、行距、阅读底色（白色/米色/高对比）、专注阅读、阅读定位与朗读语速即时生效，只保存在本机。 / Reading settings apply immediately and stay on this device only.
+5. 选中一句话，或用“语音与屏幕助手”说话、圈选截图提问。随时点“全部停止”释放麦克风、截图和朗读。 / Select text, or use the voice command and one confirmed screenshot, then stop everything at once.
+6. 在概念卡中单独请求知乎资料，查看原始链接或服务状态。 / Request Zhihu material separately in a card and inspect the original links or service status.
+7. 到“隐私与数据”清空本次阅读。 / Clear the session from the privacy dialog.
 
 ## 数据与架构 / Data and architecture
 

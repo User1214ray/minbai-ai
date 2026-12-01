@@ -1,0 +1,24 @@
+{
+  "job_id": "1519253426382192640",
+  "status": "DONE",
+  "note": "原始生成结果里的 COS 临时签名 URL 含 AKID/Signature，已在入库前移除；模型产物见 mascot3d.glb 与 optimize-report.txt。",
+  "raw_result": {
+    "ResultCreditConsumed": 30,
+    "RequestId": "1ce57854-7dd6-4779-9e51-9a4d4f3dcfd0",
+    "Status": "DONE",
+    "ResultFile3Ds": [
+      {
+        "Type": "OBJ",
+        "Url": "https://hunyuan-prod-1258344699.cos.ap-guangzhou.tencentcos.cn/3d/output/1379431822/e7d403ce-da8f-4f64-97fb-4a1e342b19a1_0.zip (临时签名 URL 已移除)"
+      },
+      {
+        "Type": "GLB",
+        "Url": "https://hunyuan-prod-1258344699.cos.ap-guangzhou.tencentcos.cn/3d/output/1379431822/e7d403ce-da8f-4f64-97fb-4a1e342b19a1_0.glb (临时签名 URL 已移除)"
+      }
+    ],
+    "ErrorCode": "",
+    "ErrorMessage": "",
+    "ResultCreditDetails": "{\"FaceCount\":10,\"GenerateType-Normal\":20}"
+  },
+  "request_id": "1ce57854-7dd6-4779-9e51-9a4d4f3dcfd0"
+}

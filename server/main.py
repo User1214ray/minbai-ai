@@ -12,6 +12,7 @@ from discovery import discover
 from sources import cached_search, public_term
 from commands import MAX_COMMAND, resolve
 from media import MAX_IMAGE_BYTES, decode_image, interpret_screen
+from simplification import MAX_CHARS, simplify
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -140,7 +141,7 @@ async def screen_interpret(request:Request):
 
 @app.post("/api/{action}")
 async def submit(action:str,request:Request):
-    if action not in ("sources","explain","concepts"):
+    if action not in ("sources","explain","concepts","simplify"):
         return error("接口不存在。",404)
     length = request.headers.get("content-length","")
     if length.isdecimal() and (len(length)>8 or int(length)>BYTE_LIMIT):
@@ -160,6 +161,11 @@ async def submit(action:str,request:Request):
         if set(data)!={"text"} or not isinstance(passage,str) or not 1<=len(passage.strip())<=20000 or len(passage)>20000:
             return error("请提供不超过 20,000 字的原文。",400)
         result = await discover(passage,chat)
+    elif action=="simplify":
+        passage = data.get("text")
+        if set(data)!={"text"} or not isinstance(passage,str) or not 1<=len(passage.strip())<=MAX_CHARS:
+            return error("简明版支持 1 到 8,000 字的文章，请分篇阅读。",400)
+        result = await simplify(passage,chat)
     else:
         focus,context,mode,domain = (data.get("focus"),data.get("context"),data.get("mode","plain"),data.get("domain",""))
         if (set(data)-{"focus","context","mode","domain"} or not all(isinstance(v,str) for v in (focus,context,mode,domain))

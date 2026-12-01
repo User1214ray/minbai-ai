@@ -26,7 +26,7 @@ export function makeOutline(text) {
 }
 
 export function readAloud(text, {synth = globalThis.speechSynthesis,
-  Utterance = globalThis.SpeechSynthesisUtterance, lang = 'zh-CN', onEnd = () => {}} = {}) {
+  Utterance = globalThis.SpeechSynthesisUtterance, lang = 'zh-CN', rate = 1, onEnd = () => {}} = {}) {
   const localVoices = synth?.getVoices().filter(voice => voice.localService) || [];
   const voice = localVoices.find(item => item.lang.toLowerCase() === lang.toLowerCase())
     || localVoices.find(item => item.lang.split(/[-_]/)[0] === lang.split('-')[0]);
@@ -42,6 +42,7 @@ export function readAloud(text, {synth = globalThis.speechSynthesis,
       const utterance = new Utterance(parts[index++]);
       utterance.lang = voice.lang;
       utterance.voice = voice;
+      utterance.rate = rate;
       utterance.onend = next;
       utterance.onerror = () => { if (!stopped) onEnd('朗读已中断。'); };
       synth.speak(utterance);

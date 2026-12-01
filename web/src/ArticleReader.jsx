@@ -2,29 +2,67 @@ import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'reac
 import {annotateArticle} from './concepts.js';
 import {addDiscovered} from './discovered.js';
 import {readAloud} from './workspace.js';
+import {explainPassage} from './readerApi.js';
 import PassageHelp from './PassageHelp.jsx';
 import SourcePanel from './SourcePanel.jsx';
+import {MascotAvatar} from './Mascot.jsx';
 import './article.css';
 
-function ConceptCard({active, panel, onClose, onExplain, onEnter, onLeave}) {
-  const {concept, anchor, paragraph} = active;
-  const [position, setPosition] = useState({});
-  const [notice, setNotice] = useState('');
+function useSimpledCache() {
+  const cache = useRef(new Map());
+  return {get: term => cache.current.get(term),
+    put: (term,value) => cache.current.set(term,value)};
+}
+
+function ConceptContent({concept, simpled, busy, failure, onSimpler, onDeep, onClose}) {
+  const [notice,setNotice] = useState('');
   const speech = useRef(null);
-  const dismiss = useRef(null);
-  useEffect(() => () => speech.current?.stop(), []);
+  useEffect(()=>()=>speech.current?.stop(),[]);
+  function speak() {
+    if (speech.current) {speech.current.stop();speech.current = null;setNotice('');return;}
+    const text = [concept.term,simpled?.plain ?? concept.plain,concept.contextual,concept.example]
+      .filter(Boolean).join('。');
+    const result = readAloud(text,{onEnd:message=>{speech.current = null;setNotice(message || '');}});
+    if (result.status === 'ok') {speech.current = result;setNotice('正在朗读');}
+    else setNotice(result.message);
+  }
+  return <>
+    <header>
+      <h3 id="card-title"><MascotAvatar/>{concept.term}</h3>
+      <div className="card-actions">
+        <button onClick={speak}>{speech.current ? '停止朗读' : '朗读'}</button>
+        <button onClick={()=>onClose(true)}>关闭</button>
+      </div>
+    </header>
+    <p className="concept-plain">{simpled?.plain ?? concept.plain}</p>
+    {simpled && <p className="hint">已换成更简单的说法（AI 整理）</p>}
+    <h4>在这篇文章里</h4>
+    <blockquote>{concept.quote}</blockquote>
+    <p>{simpled?.contextual ?? concept.contextual}</p>
+    {concept.example && <details><summary>举个例子</summary><p>{concept.example}</p></details>}
+    <div className="actions">
+      <button disabled={busy} onClick={onSimpler}>{busy ? '正在解释这个词…' : '再简单一点'}</button>
+      <button onClick={onDeep}>结合原文深入理解</button>
+    </div>
+    {failure && <p role="status">{failure} <button onClick={onSimpler}>重试</button></p>}
+    <div role="status">{notice}</div>
+    <SourcePanel query={concept.query}/>
+  </>;
+}
+
+function ConceptCard({active, panel, onClose, onEnter, onLeave, onSimpler, onDeep,
+  simpled, busy, failure}) {
+  const [position,setPosition] = useState({});
   useLayoutEffect(() => {
     function place() {
-      const rect = anchor.getBoundingClientRect();
+      const rect = active.anchor.getBoundingClientRect();
       const height = panel.current.offsetHeight;
       const width = panel.current.offsetWidth;
-      const gap = 5;
-      const down = rect.bottom + gap;
-      const top = down + height <= window.innerHeight - 8 ? down : Math.max(8, rect.top - height - gap);
-      setPosition({top, left:Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))});
+      const down = rect.bottom + 5;
+      const top = down + height <= window.innerHeight - 8 ? down : Math.max(8, rect.top - height - 5);
+      setPosition({top,left:Math.max(8,Math.min(rect.left,window.innerWidth - width - 8))});
     }
     place();
-    if (active.moveFocus) dismiss.current?.focus({preventScroll:true});
     const resize = new ResizeObserver(place);
     resize.observe(panel.current);
     window.addEventListener('resize',place);
@@ -34,36 +72,36 @@ function ConceptCard({active, panel, onClose, onExplain, onEnter, onLeave}) {
       window.removeEventListener('resize',place);
       window.removeEventListener('scroll',place,true);
     };
-  }, [active, anchor, panel]);
-
-  function speak() {
-    if (speech.current) {
-      speech.current.stop();
-      speech.current = null;
-      setNotice('');
-      return;
-    }
-    const result = readAloud([concept.term, concept.plain, concept.contextual, concept.example].filter(Boolean).join('。'), {
-      onEnd(message) {speech.current = null; setNotice(message || '');},
-    });
-    if (result.status === 'ok') {
-      speech.current = result;
-      setNotice('正在朗读');
-    } else setNotice(result.message);
-  }
+  }, [active, panel]);
   return <aside id="concept-card" role="dialog" aria-labelledby="card-title" ref={panel}
     className="concept-card" style={position} onPointerEnter={onEnter} onPointerLeave={onLeave}
     onFocus={onEnter}>
-    <header><div><small>{concept.source}</small><h3 id="card-title">{concept.term}</h3></div>
-      <button ref={dismiss} aria-label="关闭概念卡片" onClick={()=>onClose(true)}>关闭</button></header>
-    <p className="concept-plain">{concept.plain}</p>
-    <h4>在这一段里</h4><blockquote>{concept.quote}</blockquote><p>{concept.contextual}</p>
-    {concept.example && <><h4>举个例子</h4><p>{concept.example}</p></>}
-    <div className="actions"><button onClick={speak}>{speech.current ? '停止朗读' : '朗读释义'}</button>
-      <button onClick={()=>onExplain(concept.term, paragraph)}>结合原文深入理解</button></div>
-    <div role="status">{notice}</div>
-    <SourcePanel query={concept.query}/>
+    <ConceptContent concept={active.concept} simpled={simpled} busy={busy} failure={failure}
+      onSimpler={()=>onSimpler(active.concept,active.paragraph)}
+      onDeep={()=>onDeep(active.concept,active.paragraph,active.anchor)} onClose={onClose}/>
   </aside>;
+}
+
+function ConceptSheet({sheet, onClose, onSimpler, onDeep, simpled, busy, failure}) {
+  const closeRef = useRef(null);
+  useEffect(()=>{
+    closeRef.current?.focus({preventScroll:true});
+    function escape(event) {if (event.key === 'Escape') {event.stopPropagation();onClose(false);}}
+    document.addEventListener('keydown',escape);
+    return ()=>document.removeEventListener('keydown',escape);
+  },[onClose]);
+  return <div className="sheet-backdrop" onClick={event=>{
+    if (event.target.classList.contains('sheet-backdrop')) onClose(false);}}>
+    <section role="dialog" aria-modal="true" aria-labelledby="card-title" className="sheet">
+      <div className="sheet-grip" aria-hidden="true"/>
+      <div className="sheet-scroll">
+        <h3 id="card-title" className="visually-hidden">词语解释</h3>
+        <div ref={closeRef}><ConceptContent concept={sheet.concept} simpled={simpled} busy={busy}
+          failure={failure} onSimpler={()=>onSimpler(sheet.concept,sheet.paragraph)}
+          onDeep={()=>onDeep(sheet.concept,sheet.paragraph,sheet.anchor)} onClose={onClose}/></div>
+      </div>
+    </section>
+  </div>;
 }
 
 function excerptAround(paragraph, focus, from = paragraph.indexOf(focus)) {
@@ -71,56 +109,74 @@ function excerptAround(paragraph, focus, from = paragraph.indexOf(focus)) {
   return paragraph.slice(Math.max(0,index-220), index+focus.length+220);
 }
 
-export default function ArticleReader({title, text, onEdit, onSelection}) {
+export default function ArticleReader({title, text, mode, simplified, marked, onMarkedChange, tracking, focusMode,
+  onSelection, onEdit}) {
   const [extra,setExtra] = useState([]);
   const [discovery,setDiscovery] = useState('');
-  const discoveryRequest = useRef(null);
-  const paragraphs = useMemo(()=>addDiscovered(annotateArticle(text),extra),[text,extra]);
-  useEffect(()=>()=>discoveryRequest.current?.abort(),[]);
-  async function discover() {
-    const request = new AbortController();
-    discoveryRequest.current = request;
-    setDiscovery('正在识别…');
-    const timer = setTimeout(()=>request.abort(),35000);
-    try {
-      const response = await fetch('/api/concepts',{method:'POST',headers:{'Content-Type':'application/json'},
-        cache:'no-store',signal:request.signal,body:JSON.stringify({text})});
-      const data = await response.json();
-      if (!response.ok || data.status!=='ok') {setDiscovery(data.message || '识别服务暂不可用。');return;}
-      setExtra(data.cards);
-      setMarked(true);
-      setDiscovery('识别完成，适合标记的概念已合并到原文。');
-    } catch {setDiscovery('识别中断或超时，可以继续阅读。');}
-    finally {clearTimeout(timer);}
-  }
-  const [marked,setMarked] = useState(true);
   const [active,setActive] = useState(null);
+  const [sheet,setSheet] = useState(null);
   const [selection,setSelection] = useState(null);
   const [help,setHelp] = useState(null);
   const [notice,setNotice] = useState('');
+  const [simpled,setSimpled] = useState(null);
+  const [busy,setBusy] = useState(false);
+  const [failure,setFailure] = useState('');
+  const [current,setCurrent] = useState(0);
+  const discoveryRequest = useRef(null);
   const body = useRef(null);
   const panel = useRef(null);
   const delay = useRef(0);
+  const hover = useRef(0);
   const helpArea = useRef(null);
   const toggle = useRef(null);
+  const cache = useSimpledCache();
+  const paragraphs = useMemo(()=>addDiscovered(annotateArticle(text),extra),[text,extra]);
 
-  function cancelClose() { clearTimeout(delay.current); }
-  function close(restore = false) {
-    cancelClose();
-    setActive(null);
-    if (restore) active?.anchor.focus({preventScroll:true});
+  useEffect(()=>()=>discoveryRequest.current?.abort(),[]);
+  useEffect(()=>{setSimpled(null);setFailure('');},[text]);
+
+  useEffect(()=>{
+    if (!tracking || !body.current) return;
+    const observer = new IntersectionObserver(entries=>{
+      for (const entry of entries) if (entry.isIntersecting) {
+        setCurrent(Number(entry.target.id.split('-')[1]) || 0);
+      }
+    },{rootMargin:'-35% 0px -55% 0px'});
+    body.current.querySelectorAll('[id^="paragraph-"]').forEach(node=>observer.observe(node));
+    return ()=>observer.disconnect();
+  },[tracking,text,extra,mode]);
+
+  function openCard(concept, paragraph, anchor, pinned) {
+    clearTimeout(delay.current);
+    clearTimeout(hover.current);
+    setSheet(null);
+    setActive({concept,paragraph,anchor,pinned});
+    setSimpled(cache.get(concept.term) || null);
+    setFailure('');
+  }
+  function hoverOpen(concept, paragraph, event) {
+    if (event.pointerType !== 'mouse' || !matchMedia('(hover:hover)').matches) return;
+    clearTimeout(hover.current);
+    clearTimeout(delay.current);
+    if (active?.pinned) return;
+    const anchor = event.currentTarget;
+    hover.current = setTimeout(()=>openCard(concept,paragraph,anchor,false),400);
   }
   function scheduleClose(event) {
     if (event.pointerType !== 'mouse' || active?.pinned) return;
-    cancelClose();
-    delay.current = setTimeout(() => {
+    clearTimeout(hover.current);
+    clearTimeout(delay.current);
+    delay.current = setTimeout(()=>{
       if (!panel.current?.contains(document.activeElement)) setActive(null);
-    }, 280);
+    },280);
   }
-  function open(concept, paragraph, event, pinned = false) {
-    if (!pinned && (event.pointerType !== 'mouse' || !matchMedia('(hover:hover)').matches || active?.pinned)) return;
-    cancelClose();
-    setActive({concept,paragraph,anchor:event.currentTarget,pinned,moveFocus:pinned && event.detail === 0});
+  function close(restore = false) {
+    clearTimeout(delay.current);
+    clearTimeout(hover.current);
+    const anchor = active?.anchor || sheet?.anchor;
+    setActive(null);
+    setSheet(null);
+    if (restore && anchor?.isConnected) anchor.focus({preventScroll:true});
   }
   useEffect(() => {
     if (!active) return;
@@ -130,8 +186,7 @@ export default function ArticleReader({title, text, onEdit, onSelection}) {
     function escape(event) {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        setActive(null);
-        active.anchor.focus({preventScroll:true});
+        close(true);
       }
     }
     document.addEventListener('pointerdown',outside);
@@ -143,12 +198,40 @@ export default function ArticleReader({title, text, onEdit, onSelection}) {
       document.removeEventListener('keydown',escape);
     };
   }, [active]);
-  useEffect(() => () => clearTimeout(delay.current), []);
+  useEffect(() => () => {clearTimeout(delay.current);clearTimeout(hover.current);}, []);
+
+  async function simpler(concept, paragraph) {
+    setBusy(true);
+    setFailure('');
+    const result = await explainPassage({focus:concept.term,context:paragraph,mode:'simpler',domain:''});
+    setBusy(false);
+    if (result.status === 'ok') {
+      const value = {plain:result.plain,contextual:result.contextual};
+      cache.put(concept.term,value);
+      setSimpled(value);
+    } else setFailure(result.message);
+  }
+
+  async function discover() {
+    const request = new AbortController();
+    discoveryRequest.current = request;
+    setDiscovery('正在识别…');
+    const timer = setTimeout(()=>request.abort(),35000);
+    try {
+      const response = await fetch('/api/concepts',{method:'POST',headers:{'Content-Type':'application/json'},
+        cache:'no-store',signal:request.signal,body:JSON.stringify({text})});
+      const data = await response.json();
+      if (!response.ok || data.status!=='ok') {setDiscovery(data.message || '识别服务暂不可用。');return;}
+      setExtra(data.cards);
+      setDiscovery('识别完成，适合标记的概念已合并到原文。');
+    } catch {setDiscovery('识别中断或超时，可以继续阅读。');}
+    finally {clearTimeout(timer);}
+  }
 
   function captureSelection() {
-    const current = window.getSelection();
-    if (!current?.rangeCount || current.isCollapsed) return;
-    const range = current.getRangeAt(0);
+    const currentSelection = window.getSelection();
+    if (!currentSelection?.rangeCount || currentSelection.isCollapsed) return;
+    const range = currentSelection.getRangeAt(0);
     if (!body.current?.contains(range.startContainer) || !body.current.contains(range.endContainer)) return;
     const startParagraph = range.startContainer.parentElement?.closest('.reader-paragraph');
     const endParagraph = range.endContainer.parentElement?.closest('.reader-paragraph');
@@ -159,6 +242,7 @@ export default function ArticleReader({title, text, onEdit, onSelection}) {
     if (!focus) return;
     if (Array.from(focus).length > 400) {
       setSelection(null);
+      onSelection?.(null);
       setNotice('每次可解释 400 字，请缩短选段。');
       return;
     }
@@ -175,10 +259,10 @@ export default function ArticleReader({title, text, onEdit, onSelection}) {
     return () => document.removeEventListener('selectionchange',captureSelection);
   }, [text]);
 
-  function showHelp(focus, paragraph, anchor) {
-    const selected = {focus,context:excerptAround(paragraph,focus)};
-    setHelp({...selected, anchor:anchor || active?.anchor});
-    close();
+  function showHelp(focus, contextOrParagraph, anchor) {
+    const context = contextOrParagraph.includes(focus) ? contextOrParagraph : excerptAround(contextOrParagraph,focus);
+    setHelp({focus,context,anchor:anchor || active?.anchor || sheet?.anchor});
+    close(false);
     requestAnimationFrame(()=>helpArea.current?.focus());
   }
   function closeHelp() {
@@ -187,39 +271,74 @@ export default function ArticleReader({title, text, onEdit, onSelection}) {
     if (anchor?.isConnected) anchor.focus({preventScroll:true});
     else toggle.current?.focus({preventScroll:true});
   }
+
+  const plainParagraphs = simplified?.paragraphs;
   return <article className="article-reader" aria-labelledby="article-title">
     <h2 id="article-title">{title}</h2>
-    <div className="article-options"><label><input type="checkbox" checked={marked} ref={toggle}
-      onChange={event=>{close();setMarked(event.target.checked);}}/>标记关键概念</label>
-      <button className="subtle" onClick={onEdit}>编辑原文</button></div>
-    <div className="article-prose" ref={body} onPointerUp={captureSelection} onKeyUp={captureSelection}>
-      {paragraphs.map(({number,parts},i) => number ?
-        <p key={i} id={'paragraph-'+number} className="reader-paragraph">{parts.map(({text:value,concept},j) =>
-          concept && marked ? <button className="concept-term" key={j} type="button" aria-haspopup="dialog"
-            aria-expanded={active?.concept === concept} aria-controls={active?.concept === concept ? 'concept-card' : undefined}
-            onPointerEnter={event=>open(concept,parts.map(p=>p.text).join(''),event)}
-            onPointerLeave={scheduleClose} onClick={event=>open(concept,parts.map(p=>p.text).join(''),event,true)}>{value}</button> : value)}</p>
-        : <React.Fragment key={i}>{parts.map(part=>part.text).join('')}</React.Fragment>)}
-    </div>
-    {active && <ConceptCard key={active.concept.query} active={active} panel={panel} onClose={close}
-      onExplain={showHelp} onEnter={cancelClose} onLeave={scheduleClose}/>}
-    <details className="passage-picker"><summary>识别更多概念</summary>
+    {!focusMode && <div className="article-options">
+      <label><input type="checkbox" checked={marked} ref={toggle}
+        onChange={event=>onMarkedChange?.(event.target.checked)}/>词语提示</label>
+      <button className="subtle" onClick={onEdit}>编辑原文</button>
+    </div>}
+    {mode === 'plain'
+      ? <div className="article-prose" ref={body}>
+          {plainParagraphs?.map(item=><p key={item.index} id={'paragraph-'+item.index}
+            className={'reader-paragraph' + (tracking && current===item.index ? ' is-current' : '')}
+            >{item.text}</p>)}
+        </div>
+      : <div className="article-prose" ref={body} onPointerUp={captureSelection} onKeyUp={captureSelection}>
+          {paragraphs.map(({number,parts},i) => number
+            ? <p key={i} id={'paragraph-'+number}
+                className={'reader-paragraph' + (tracking && current===number ? ' is-current' : '')}>
+                {parts.map(({text:value,concept},j) => concept && marked
+                  ? <button className="concept-term" key={j} type="button" aria-haspopup="dialog"
+                      aria-expanded={active?.concept === concept || sheet?.concept === concept}
+                      aria-controls={active?.concept === concept ? 'concept-card' : undefined}
+                      onPointerEnter={event=>hoverOpen(concept,parts.map(p=>p.text).join(''),event)}
+                      onPointerLeave={scheduleClose}
+                      onClick={event=>{
+                        const paragraph = parts.map(p=>p.text).join('');
+                        if (matchMedia('(hover:hover)').matches && matchMedia('(min-width:761px)').matches
+                            && event.pointerType === 'mouse') {
+                          openCard(concept,paragraph,event.currentTarget,true);
+                        } else {
+                          setActive(null);
+                          setSheet({concept,paragraph,anchor:event.currentTarget});
+                          setSimpled(cache.get(concept.term) || null);
+                          setFailure('');
+                        }
+                      }}>{value}</button>
+                  : value)}</p>
+            : <React.Fragment key={i}>{parts.map(part=>part.text).join('')}</React.Fragment>)}
+        </div>}
+    {active && <ConceptCard key={active.concept.query} active={active} panel={panel}
+      onClose={close} onEnter={()=>clearTimeout(delay.current)} onLeave={scheduleClose}
+      onSimpler={simpler} onDeep={(concept,paragraph,anchor)=>showHelp(concept.term,paragraph,anchor)}
+      simpled={simpled} busy={busy} failure={failure}/>}
+    {sheet && <ConceptSheet key={sheet.concept.query} sheet={sheet} onClose={close}
+      onSimpler={simpler} onDeep={(concept,paragraph,anchor)=>showHelp(concept.term,paragraph,anchor)}
+      simpled={simpled} busy={busy} failure={failure}/>}
+    {mode === 'origin' && !focusMode && <details className="passage-picker">
+      <summary>识别更多概念</summary>
       <p>这会将当前文章发送给配置的模型服务，为原文补充少量概念卡。</p>
       <button disabled={discovery==='正在识别…'} onClick={discover}>发送原文识别概念</button>
-      <p role="status">{discovery}</p></details>
+      <p role="status">{discovery}</p></details>}
     {notice && <p role="status">{notice}</p>}
-    {selection && <button className="explain-selection" onClick={e=>showHelp(selection.focus, selection.context, e.currentTarget)}>解释选中文字</button>}
-    <details className="passage-picker"><summary>选择段落来解释</summary><ol>{paragraphs.filter(p=>p.number).map(p=>{
-      const line = p.parts.map(part=>part.text).join('');
-      return <li key={p.number}><button onClick={e=>{
-        const chars = Array.from(line);
-        if (chars.length > 400) {
-          setNotice('这一段超过 400 字，请在原文中选中要解释的部分。');
-          return;
-        }
-        showHelp(line,line,e.currentTarget);
-      }}>第 {p.number} 段 · {Array.from(line.trim()).slice(0,18).join('')}</button></li>;
-    })}</ol></details>
-    {help && <div ref={helpArea} tabIndex={-1}><PassageHelp focus={help.focus} context={help.context} onClose={closeHelp}/></div>}
+    {selection && mode === 'origin' && <button className="explain-selection"
+      onClick={event=>showHelp(selection.focus,selection.context,event.currentTarget)}>解释选中文字</button>}
+    {mode === 'origin' && !focusMode && <details className="passage-picker"><summary>选择段落来解释</summary>
+      <ol>{paragraphs.filter(p=>p.number).map(p=>{
+        const line = p.parts.map(part=>part.text).join('');
+        return <li key={p.number}><button onClick={event=>{
+          const chars = Array.from(line);
+          if (chars.length > 400) {
+            setNotice('这一段超过 400 字，请在原文中选中要解释的部分。');
+            return;
+          }
+          showHelp(line,line,event.currentTarget);
+        }}>第 {p.number} 段 · {Array.from(line.trim()).slice(0,18).join('')}</button></li>;
+      })}</ol></details>}
+    {help && <div ref={helpArea} tabIndex={-1}>
+      <PassageHelp focus={help.focus} context={help.context} onClose={closeHelp}/></div>}
   </article>;
 }

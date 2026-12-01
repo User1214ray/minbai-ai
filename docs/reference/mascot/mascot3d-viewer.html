@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>刘看山 3D 模型预览 · 待确认</title>
+<style>
+:root{color-scheme:light}
+body{margin:0;font-family:"PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;background:#F7F8FA;color:#1F2329}
+header{padding:18px 24px;border-bottom:1px solid #E7E9ED;background:#fff}
+h1{font-size:18px;margin:0 0 6px}
+p{font-size:13px;color:#606975;margin:0;line-height:1.7}
+model-viewer{width:100%;height:min(70vh,640px);background:radial-gradient(circle at 50% 30%,#fff, #EAF1FF)}
+footer{padding:14px 24px;font-size:13px;color:#606975}
+</style>
+<script type="module" src="https://unpkg.com/@google/model-viewer@4.1.0/dist/model-viewer.min.js"></script>
+</head>
+<body>
+<header>
+<h1>刘看山 3D 模型（候选 B · 待确认）</h1>
+<p>由官方三视图素材生成的 3D 模型，约 4 万面，GLB 格式。可旋转/缩放查看。确认后将在它基础上开发动态版。候选 A 是官方 2D 抠图（已用于网站首页）。</p>
+</header>
+<model-viewer src="mascot3d.glb" alt="刘看山 3D 模型" camera-controls auto-rotate-shadow-intensity="1" exposure="1.1" shadow-intensity="1" interaction-prompt="auto"></model-viewer>
+<footer>拖动旋转，滚轮缩放；支持触屏。生成来源：图生 3D（单视角参考图）。</footer>
+</body>
+</html>

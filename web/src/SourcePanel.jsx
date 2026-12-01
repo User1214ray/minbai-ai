@@ -19,10 +19,13 @@ export default function SourcePanel({query}) {
       setResult({status:'error',message:'查询中断或超时，请稍后重试。'});
     } finally { clearTimeout(timer); }
   }
-  return <section aria-label="知乎原始回答" className="source-panel">
-    <h4>知乎原始回答</h4><p><small>查询仅发送“{query}”。</small></p>
+  return <section aria-label="知乎参考" className="source-panel">
+    <h4>知乎参考</h4><p><small>查询仅发送“{query}”，结果来自知乎原始回答。</small></p>
     <button disabled={result?.status==='loading'} onClick={search}>查找相关回答</button>
     <div role="status">{result?.status==='loading' ? '正在检索知乎…' : result?.message}</div>
-    {result?.sources?.length>0 && <ul>{result.sources.map(item=><li key={item.url}><a href={item.url} rel="noopener noreferrer" target="_blank">{item.title}</a></li>)}</ul>}
+    {result?.status === 'ok' && !result.sources?.length &&
+      <p className="hint">暂未找到合适的知乎参考，可以继续看上面的解释。</p>}
+    {result?.sources?.length>0 && <ul>{result.sources.map(item=><li key={item.url}>
+      <a href={item.url} rel="noopener noreferrer" target="_blank">{item.title} ↗</a></li>)}</ul>}
   </section>;
 }

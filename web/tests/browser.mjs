@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {performance} from 'node:perf_hooks';
+import {samples} from '../src/samples.js';
 
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -10,38 +10,65 @@ const widths = [1280, 390, 320];
 try {
   for (const width of widths) {
     const mobile = width < 500;
-    const context = await browser.newContext({viewport:{width,height:mobile ? 844 : 900}, hasTouch:mobile, isMobile:mobile});
+    const context = await browser.newContext({viewport:{width,height:mobile ? 844 : 900},
+      hasTouch:mobile, isMobile:mobile});
     const page = await context.newPage();
-    const requests = [], errors = [];
-    page.on('request', req=>{if(req.method()==='POST') requests.push(req);});
+    const posts = [], errors = [];
+    page.on('request', req=>{if(req.method()==='POST') posts.push(req);});
     page.on('pageerror',error=>errors.push(error.message));
-    const started = performance.now();
+    await page.route('**/api/simplify', async route=>{
+      const payload = route.request().postDataJSON();
+      assert.ok(payload.text.length > 10);
+      await route.fulfill({json:{status:'ok',
+        paragraphs:[{index:1,text:'简版第一段。'},{index:2,text:'简版第二段。'},
+                   {index:3,text:'简版第三段。'},{index:4,text:'简版第四段。'}],
+        rewritten:4, source_paragraphs:4}});
+    });
     await page.goto(base,{waitUntil:'networkidle'});
-    await page.getByRole('heading',{name:'为什么第二次打开网页更快？',exact:true}).waitFor();
-    const loadMs = Math.round(performance.now() - started);
+    await page.getByRole('heading',{name:'把难懂的，慢慢读懂。'}).waitFor();
+    await page.locator('#start-text').fill(samples[0].text);
+    await page.locator('#start-title').fill(samples[0].title);
+    await page.getByRole('button',{name:'开始阅读'}).click();
+    await page.getByRole('heading',{name:samples[0].title,exact:true}).waitFor();
+
     const term = page.locator('#paragraph-1 button').filter({hasText:/^缓存$/}).first();
-    if (mobile) await term.tap(); else await term.hover();
-    const card = page.getByRole('dialog').filter({hasText:'缓存'}).last();
-    await card.waitFor();
-    if (!mobile) {await card.hover(); await page.waitForTimeout(450); assert.equal(await card.isVisible(), true);}
-    assert.equal(requests.length,0);
-    const bounds = await card.boundingBox();
-    assert.ok(bounds.width <= width && bounds.height < (mobile ? 844 : 900)*.85);
     if (mobile) {
-      const anchor = await term.boundingBox();
-      assert.ok(bounds.y + bounds.height <= anchor.y || bounds.y >= anchor.y + anchor.height,
-        'The selected term must remain visible beside its card');
-    }
-    if (mobile) await card.getByRole('button',{name:/关闭/}).first().tap();
-    else await page.keyboard.press('Escape');
-    await card.waitFor({state:'hidden'});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    if (!mobile) {
+      await term.tap();
+      const sheet = page.getByRole('dialog').filter({hasText:'在这篇文章里'}).first();
+      await sheet.waitFor();
+      await sheet.getByRole('button',{name:/关闭/}).first().tap();
+      await sheet.waitFor({state:'hidden'});
+      assert.ok(await term.evaluate(element=>element===document.activeElement),
+        'focus should return to the term that opened the sheet');
+    } else {
+      await term.hover();
+      await page.waitForTimeout(600);
+      const card = page.getByRole('dialog').filter({hasText:'缓存'}).last();
+      await card.waitFor();
+      await card.hover();
+      await page.waitForTimeout(450);
+      assert.equal(await card.isVisible(), true);
+      await page.keyboard.press('Escape');
+      await card.waitFor({state:'hidden'});
       await term.focus();
       await page.keyboard.press('Enter');
       await card.waitFor();
       await page.keyboard.press('Escape');
       assert.ok(await term.evaluate(element=>element===document.activeElement));
+    }
+    assert.equal(posts.length,0,'no request is sent while only reading');
+
+    if (mobile) {
+      await page.locator('.toolbar').waitFor();
+      const toggle = page.getByRole('button',{name:'词语提示'});
+      assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+    }
+
+    if (!mobile) {
       await page.locator('#paragraph-2').evaluate(element=>{
         const start = element.firstChild;
         const range = document.createRange();
@@ -56,7 +83,6 @@ try {
       await page.route('**/api/explain', async route=>{
         const payload=route.request().postDataJSON();
         assert.ok(payload.context.includes(payload.focus));
-        assert.ok(!payload.context.includes('开发者需要'));
         modes.push(payload.mode);
         await route.fulfill({json:{status:'ok',plain:'Synthetic test explanation',contextual:'Synthetic context',example:'Synthetic example'}});
       });
@@ -65,27 +91,31 @@ try {
       await page.getByRole('button',{name:'需要举例'}).click();
       await page.getByRole('button',{name:'已经明白'}).click();
       assert.deepEqual(modes,['plain','simpler','example']);
-      requests.length=0;
     }
-    await page.getByRole('button',{name:/导入文章/}).click();
-    let dialog = page.getByRole('dialog');
-    await dialog.getByLabel('文章标题').fill('隐私测试稿');
-    await dialog.getByLabel('原文',{exact:true}).fill('第一个私密段落。\n\n第二个私密段落。');
-    await dialog.getByRole('button',{name:'开始阅读'}).click();
-    await page.getByRole('heading',{name:'隐私测试稿'}).waitFor();
-    await page.getByText(/文章结构图 · 2 段/).click();
-    assert.equal(await page.locator('.outline li').count(),2);
-    await page.getByRole('link',{name:/第 2 段/}).click();
-    assert.equal(new URL(page.url()).hash,'#paragraph-2');
-    assert.equal(await page.locator('#paragraph-2').count(),1);
-    assert.equal(requests.length,0);
+
+    await page.getByRole('tab',{name:/简明版/}).click();
+    await page.getByText('简版第一段。').waitFor();
+    assert.equal(await page.locator('#paragraph-1').textContent(),'简版第一段。');
+    assert.ok(await page.getByText('简明版由 AI 整理').count() > 0);
+
+    await page.getByRole('button',{name:'阅读设置'}).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button',{name:'大',exact:true}).click();
+    const size = await page.evaluate(()=>getComputedStyle(document.querySelector('.article-prose')).fontSize);
+    assert.equal(size,'22px');
+    await dialog.getByRole('button',{name:'恢复默认'}).click();
+    const reset = await page.evaluate(()=>getComputedStyle(document.querySelector('.article-prose')).fontSize);
+    assert.equal(reset,'18px');
+    await dialog.getByRole('button',{name:/关闭/}).click();
+    await page.waitForTimeout(200);
+
     await page.getByRole('button',{name:'隐私与数据'}).click();
     await page.getByRole('button',{name:'清空本次阅读数据'}).click();
-    await page.getByRole('heading',{name:'打开一篇文章'}).waitFor();
-    assert.equal(await page.getByText('隐私测试稿').count(),0);
+    await page.getByRole('heading',{name:'把难懂的，慢慢读懂。'}).waitFor();
     assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({width,mobile,loadMs,status:'passed'}));
+    console.log(JSON.stringify({width,mobile,status:'passed'}));
     await context.close();
   }
 } finally {

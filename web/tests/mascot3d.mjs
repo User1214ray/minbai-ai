@@ -15,7 +15,15 @@ const rig = JSON.parse(glb.toString('utf8', 20, jsonEnd));
 assert.ok(!rig.animations.some(clip => clip.name === 'TailPlay'));
 const greet = rig.animations.find(clip => clip.name === 'Greet');
 assert.deepEqual(greet.channels.filter(channel => channel.target.path === 'rotation')
-  .map(channel => rig.nodes[channel.target.node].name).sort(), ['Elbow.R','Head','Shoulder.R','Wrist.R']);
+  .map(channel => rig.nodes[channel.target.node].name).sort(), ['Head','Shoulder.R','Wrist.R']);
+const shoulderChannel = greet.channels.find(channel => rig.nodes[channel.target.node].name === 'Shoulder.R');
+const shoulderKeys = rig.accessors[greet.samplers[shoulderChannel.sampler].output];
+const shoulderStart = jsonEnd + 8 + rig.bufferViews[shoulderKeys.bufferView].byteOffset;
+const shoulderLift = key => -2 * Math.asin(glb.readFloatLE(shoulderStart + key * 16 + 8));
+for (const peak of [24, 40]) {
+  assert.ok(shoulderLift(peak) - shoulderLift(peak - 8) > Math.PI / 9);
+  assert.ok(shoulderLift(peak) - shoulderLift(peak + 8) > Math.PI / 9);
+}
 const wristChannel = greet.channels.find(channel => rig.nodes[channel.target.node].name === 'Wrist.R');
 const wristKeys = rig.accessors[greet.samplers[wristChannel.sampler].output];
 const wristStart = jsonEnd + 8 + rig.bufferViews[wristKeys.bufferView].byteOffset;

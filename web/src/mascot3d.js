@@ -174,7 +174,7 @@ export async function mountMascot(canvas, options = {}) {
   }
 
   function poke() {
-    performanceRig.cue('Jump');
+    performanceRig.tap();
     motion.pokeAt = performance.now();
     if (reducedMotion) {
       applyPose(motion.pokeAt, 0.016);

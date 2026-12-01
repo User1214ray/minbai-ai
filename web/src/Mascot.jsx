@@ -88,7 +88,7 @@ export function MascotHero() {
     <canvas ref={canvasRef} className="hero-canvas" aria-hidden="true"/>
   </div>
     <div role="status">{welcome && <div className="welcome-bubble">hello，今天想要怎么了解世界？</div>}</div>
-    {live && <small className="mascot-hint">轻点跳跃，长按后左右拖动转身。</small>}
+    {live && <small className="mascot-hint">轻点看看它的回应，长按后左右拖动转身。</small>}
   </div>;
 }
 

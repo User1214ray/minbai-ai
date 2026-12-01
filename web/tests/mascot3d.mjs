@@ -160,8 +160,34 @@ try {
     await page.mouse.up();
     assert.equal(await canvas.getAttribute('data-pose'), 'Idle');
     assert.equal(digest(await frame()), digest(side), 'The chosen direction should persist on release');
-    await page.mouse.click(cx, cy);
-    assert.equal(await canvas.getAttribute('data-pose'), 'Jump');
+    await page.reload();
+    await page.waitForSelector('canvas[data-pose="Greet"]');
+    let previous;
+    for (let round = 0; round < 2; round++) {
+      const seen = new Set();
+      for (let i = 0; i < 4; i++) {
+        await page.mouse.click(cx, cy);
+        const pose = await canvas.getAttribute('data-pose');
+        const redPixels = await canvas.evaluate(el => {
+          const copy = document.createElement('canvas');
+          copy.width = el.width;
+          copy.height = el.height;
+          const ctx = copy.getContext('2d');
+          ctx.drawImage(el,0,0);
+          const {data} = ctx.getImageData(0,0,copy.width,copy.height);
+          let red = 0;
+          for (let j = 0; j < data.length; j += 4) {
+            if (data[j] > 140 && data[j+1] < 105 && data[j+2] < 125 && data[j+3] > 200) red++;
+          }
+          return red;
+        });
+        assert.equal(redPixels > 8, pose === 'OfferFlower', 'Only the flower pose should show red petals');
+        assert.notEqual(pose, previous);
+        previous = pose;
+        seen.add(pose);
+      }
+      assert.deepEqual([...seen].sort(), ['Comfort','Hug','Jump','OfferFlower']);
+    }
     assert.deepEqual(errors, []);
     results.push('reduced-motion: 静态渲染');
     await context.close();

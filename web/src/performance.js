@@ -1,3 +1,17 @@
+import {attachFlower} from './mascotFlower.js';
+
+function tapPicker() {
+  let remaining = [];
+  let last;
+  return () => {
+    if (!remaining.length) remaining = ['Jump','OfferFlower','Hug','Comfort'];
+    const choices = remaining.filter(name => name !== last);
+    last = choices[Math.floor(Math.random() * choices.length)];
+    remaining.splice(remaining.indexOf(last), 1);
+    return last;
+  };
+}
+
 export function responseCue(text) {
   if (/难受|难过|害怕|焦虑|伤心|沮丧/.test(text)) return 'Comfort';
   if (/不懂|没懂|没看懂|没听懂|不明白|没明白|没成功|没算出来|没弄懂|不太懂|为什么|怎么|解释|[?？]/.test(text)) return 'Explain';
@@ -20,6 +34,8 @@ export function createPerformance(THREE, model, clips, reduced, onState) {
   let quiet = 0;
   let clock = 0;
   let editing = false;
+  const pick = tapPicker();
+  const updateFlower = attachFlower(THREE, model);
   function select(name) {
     if (name === state) return;
     state = name;
@@ -60,7 +76,8 @@ export function createPerformance(THREE, model, clips, reduced, onState) {
         select('Idle');
       }
     }
-    const greeting = state === 'Greet';
+    updateFlower(state === 'OfferFlower', active.time);
+    const greeting = state === 'Greet' || state === 'OfferFlower' || state === 'Hug';
     const x = greeting ? 0 : target.x;
     const y = greeting ? 0 : editing ? .35 : target.y;
     const ease = reduced ? 1 : 1-Math.exp(-dt*7);
@@ -74,6 +91,12 @@ export function createPerformance(THREE, model, clips, reduced, onState) {
       eye.scale.y = 1-.78*blink;
     });
   }
-  return {cue, tick, release() {editing=false; quiet=0; if(state==='Listen') select('Idle');},
+  function tap() {
+    pending = null;
+    editing = false;
+    quiet = 0;
+    select(pick());
+  }
+  return {cue, tick, tap, release() {editing=false; quiet=0; if(state==='Listen') select('Idle');},
     dispose() {mixer.stopAllAction(); mixer.uncacheRoot(model);}};
 }

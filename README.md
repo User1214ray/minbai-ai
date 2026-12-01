@@ -1,100 +1,26 @@
-# 明白 AI · 阅读工作台 / Mingbai AI Reader
+# 刘看山 · 互动模型 / Liukanshan Interactive Model
 
-一个从原文开始的认知辅助工具。粘贴文章或打开示例，在原文与简明版之间切换；点击难词查看结合语境的解释，或“再简单一点”；也可以按住麦克风说话，或圈选一张截图来提问。项目独立于上层目录的旧版。
+从明白 AI 阅读工作台的 `f7f1ce5` 拆出。移动指针，刘看山会看向你；点击或轻触模型，它会跳一下。启用系统减少动态效果时显示静止姿态。模型加载失败时显示海报。
 
-A reading workspace built around the original text. Switch between the original and a plain-language version, open a term card in context, ask for a simpler explanation, or use the voice command and one confirmed screenshot. This rebuild runs separately from the legacy application.
+Extracted from Reader Studio at `f7f1ce5`. Move the pointer to guide the mascot's gaze. Click or tap it to hop. Reduced motion shows a still pose. A poster is available if 3D loading fails.
 
 ## 本地运行 / Run locally
 
-需要 Node 22、Python 3.11+。以下命令从 `reader-studio` 运行。前端生产构建由 FastAPI 同源提供。 / Run these commands from this directory with Node 22 and Python 3.11+. FastAPI serves the built app and API together.
-
-```powershell
+```sh
 cd web
 npm ci
-npm run build:server
-cd ../server
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python serve.py
+npm run dev
 ```
 
-`serve.py` 读取 `PORT` 环境变量（默认 8091）并绑定 `0.0.0.0`，适合容器和托管沙箱。`npm run build:server` 把前端构建到 `server/static`，由 FastAPI 同源提供；本地开发也可以保留 `npm run build` 输出到 `web/dist`。
+打开终端显示的网址。整个应用为静态前端，无需配置后端或密钥。
+Open the URL printed by Vite. The app runs entirely in the browser.
 
-Open [local workspace](http://127.0.0.1:8091). For hot reload, run `npm run dev` in `web`. Vite listens on port 5188 and proxies API calls.
+## 开发 / Development
 
-## 服务端配置 / Server configuration
+- `web/src/mascot3d.js` — 场景、光照、动作 / scene, lighting and motion.
+- `web/public/models/liukanshan.glb` — 网页模型 / web model.
+- `docs/reference/mascot/` — 原始模型与压缩脚本 / source model and optimization script.
 
-启动进程前设置环境变量。可参考 `server/.env.example`。使用本地服务端进程环境，或在容器运行时通过 `--env-file` 注入。浏览器使用同源相对路径。 / Set variables in the server process environment before startup, or pass a private env file to the container. The browser calls same-origin paths.
+在 `web` 下执行 `npm run build`，静态站点输出到 `dist`。运行 `npm run preview` 后，在另一个终端执行 `npm test`。首次运行浏览器测试前执行 `npx playwright install chromium`，或通过 `CHROMIUM_EXECUTABLE` 指定已安装的 Chromium。
 
-| 变量 / Variable | 用途 / Purpose |
-| --- | --- |
-| `READER_AI_BASE_URL` | 已授权的 OpenAI 兼容 HTTPS 服务根地址，含版本前缀。 / Authorized HTTPS base URL including the API version. |
-| `READER_AI_MODEL` | 上述服务可用的模型名。 / A model available at that endpoint. |
-| `READER_AI_API_KEY` | 上述服务的服务端密钥。 / A server-only credential for that endpoint. |
-| `READER_VISION_MODEL` | 可选，用户确认后的截图解释所用视觉模型（如 `qwen3-vl-plus`）。留空则关闭截图理解。 / Optional vision model for one confirmed screenshot. |
-| `READER_AI_CA_BUNDLE` | 可选，自定义 CA 证书路径。托管 Linux 默认优先系统证书库。 / Optional CA bundle override. |
-| `ZHIHU_ACCESS_SECRET` | 知乎官方授权的黑客松开发凭据。留空时“知乎参考”显示未开启，其余功能不受影响。 / Official Zhihu hackathon developer credential. |
-
-无密钥时可导入和阅读文章、打开内置概念卡、改变显示方式、查看文章结构。在线请求返回可见状态。 / Without credentials, local reading, built-in cards, display controls and document structure remain available.
-
-知乎凭据填进 `server/.env` 后，用一条命令自检（凭据在输出中打码，只发一次 GET）：
-
-```powershell
-cd server
-.\.venv\Scripts\python check_zhihu.py                 # 自查是否连通并返回可用回答
-.\.venv\Scripts\python check_zhihu.py 如何高效阅读      # 指定查询词
-```
-
-After adding the Zhihu credential, verify it with `check_zhihu.py`; the script prints a masked key and one request result.
-
-```sh
-docker build -t mingbai-reader .
-docker run --rm -p 127.0.0.1:8091:8091 --env-file ./server/.env mingbai-reader
-```
-
-公开部署需 HTTPS 反向代理。默认容器为单进程，无持久卷；多进程或多实例部署需要共享限流与缓存，代理环境应配置可信客户端地址。 / Public deployments need HTTPS. The default container uses one process and no persistent volume. Multiple instances need coordinated rate limits and caches and a trusted proxy configuration.
-
-## 演示路线 / Demo
-
-1. 打开开始页，粘贴一段原文或从 .txt 导入，也可以先“试读一篇示例”。 / Open the start page, paste or import an article, or try a sample.
-2. 在“原文 / 简明版”之间切换。简明版按段落对齐，保留关键数字与条件，标注为 AI 整理。 / Switch between the original and the paragraph-aligned plain version.
-3. 悬停或点按“缓存”，阅读文中含义，可“再简单一点”或“举个例子”。手机使用底部面板，关闭后回到原位置。 / Hover or tap the marked term, then ask for a simpler wording or an example.
-4. 打开“阅读设置”：字号、行距、阅读底色（白色/米色/高对比）、专注阅读、阅读定位与朗读语速即时生效，只保存在本机。 / Reading settings apply immediately and stay on this device only.
-5. 选中一句话，或用“语音与屏幕助手”说话、圈选截图提问。随时点“全部停止”释放麦克风、截图和朗读。 / Select text, or use the voice command and one confirmed screenshot, then stop everything at once.
-6. 在概念卡中单独请求知乎资料，查看原始链接或服务状态。 / Request Zhihu material separately in a card and inspect the original links or service status.
-7. 到“隐私与数据”清空本次阅读。 / Clear the session from the privacy dialog.
-
-## 数据与架构 / Data and architecture
-
-React 保存当前文章、选区和阅读状态。文件在浏览器解码，上限为 256 KiB、20,000 个 Unicode 码点。内置解释标注来源；主动请求模型时提交选区、局部上下文及可选领域。浏览器本地语音可用时才朗读。语音识别由浏览器提供，可能使用浏览器厂商的云端服务；本站不接收音频上传。截图只在用户点击确认后发送一次圈选区域，服务端不保存图片。
-
-React holds the article and selection in memory. Local file import supports UTF-8 plain text up to 256 KiB and 20,000 Unicode code points. Explicit model calls send only the selected text, its bounded context and optional domain. Speech recognition is supplied by the browser and may use its vendor's cloud service; this service accepts no audio upload. A screenshot is sent once, only after explicit confirmation, and is not stored.
-
-FastAPI 分别提供解释、来源、指令和截图接口。解释没有服务端历史；来源模块只缓存公开查询结果。服务不提供用户资料或音频上传端点。 / FastAPI exposes explanation, source, command and screen endpoints. Explanations have no server history. The source adapter caches public lookup results. There is no profile store or audio upload endpoint.
-
-## 测试 / Tests
-
-```powershell
-cd web
-npm test
-npm run build
-cd ../server
-.\.venv\Scripts\python -m pip install pytest
-.\.venv\Scripts\python -m pytest -q
-```
-
-服务启动后，在 `web` 运行 `npx playwright install chromium` 和 `npm run test:browser`，再运行 `node tests/assist-browser.mjs` 验证语音指令、截图确认和全部停止，运行 `node tests/mascot3d.mjs` 验证 3D 形象的加载、动效、减少动效与降级。可用 `CHROMIUM_EXECUTABLE` 指向已安装的 Chromium，可用 `READER_TEST_URL` 指定测试服务。 / With the service running, run the browser suites in `web`. An installed Chromium executable or an alternative service URL can be supplied via the corresponding environment variable.
-
-## 刘看山 3D 形象 / Mascot model
-
-`docs/reference/mascot/mascot3d.glb` 是图生 3D 的原始产物（9.17 MB，其中 8.21 MB 是一张 4096² PNG 纹理，网格 22369 个顶点、40000 面，无骨骼、无内置动画）。网页用的是压缩版：
-
-```powershell
-python docs/reference/mascot/optimize_glb.py
-```
-
-脚本只把纹理降到 1024² 并转 JPEG，几何数据原样搬运，输出 `web/public/models/liukanshan.glb`（1.0 MB，−88.8%），同时写入 `optimize-report.txt`。动效由 three.js 对整体节点做程序化变换（呼吸、轻摆、跟随指针、点击小跳），three 与 GLTFLoader 以动态 import 分包，不进主包；模型加载失败或 `prefers-reduced-motion` 时退回静态图或单帧。
-
-The pipeline keeps geometry untouched and only re-encodes the texture; motion is procedural because the mesh has no skeleton or clips.
-
-[项目审查与计划 / Audit and plan](docs/AUDIT.md) · [知乎接入 / Zhihu integration](docs/ZHIHU.md) · [阶段验收 / Acceptance](docs/ACCEPTANCE.md) · [参赛资格 / Eligibility](docs/ELIGIBILITY.md)
+From `web`, run `npm run build` to generate the static site in `dist`. Start `npm run preview`, then run `npm test` in a second terminal. Install Chromium with `npx playwright install chromium` or set `CHROMIUM_EXECUTABLE` to an existing executable.

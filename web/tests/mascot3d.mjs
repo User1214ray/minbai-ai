@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const base = process.env.READER_TEST_URL || 'http://127.0.0.1:8091';
+const base = process.env.MASCOT_TEST_URL || 'http://127.0.0.1:5198';
 const executablePath = process.env.CHROMIUM_EXECUTABLE || undefined;
 
 const browser = await chromium.launch({
@@ -72,7 +72,8 @@ try {
     // 点击应当触发一次跳跃，并且不产生异常
     await page.locator('.hero-canvas').click({position: {x: 90, y: 120}});
     await page.waitForTimeout(240);
-    await page.screenshot({path: '../test-artifacts-ui/hero-3d-desktop.png'});
+    assert.equal(await page.title(), '刘看山 · 互动模型');
+    assert.equal(await page.locator('textarea').count(), 0);
     assert.deepEqual(errors, []);
     results.push('desktop: 模型加载 / 待机动效 / 点击反应');
     await context.close();
@@ -112,7 +113,6 @@ try {
     });
     assert.equal(state.live, 'false', '模型失败时不应标记为已就绪');
     assert.ok(state.poster > 0.9, '模型失败时静态图应保持可见');
-    await page.locator('.hero-stage').screenshot({path: '../test-artifacts-ui/hero-3d-fallback.png'});
     results.push('fallback: 静态图兜底');
     await context.close();
   }
@@ -129,7 +129,7 @@ try {
     await page.waitForSelector('.hero-stage[data-live="true"]', {timeout: 25000});
     const state = await page.evaluate(() => {
       const stage = document.querySelector('.hero-stage').getBoundingClientRect();
-      const heading = document.querySelector('.start h1').getBoundingClientRect();
+      const heading = document.querySelector('main > p').getBoundingClientRect();
       return {
         width: Math.round(stage.width),
         overlap: Math.round(stage.bottom - heading.top),
@@ -139,7 +139,6 @@ try {
     assert.ok(state.width >= 120, `移动端形象过小：${state.width}`);
     assert.ok(state.overlap <= 0, `形象压住标题：${state.overlap}px`);
     assert.ok(state.overflow <= 0, `页面横向溢出：${state.overflow}px`);
-    await page.screenshot({path: '../test-artifacts-ui/hero-3d-mobile.png'});
     assert.deepEqual(errors, []);
     results.push('mobile: 尺寸 / 布局');
     await context.close();

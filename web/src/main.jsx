@@ -9,6 +9,7 @@ import StartPage from './StartPage.jsx';
 import {MascotAvatar} from './Mascot.jsx';
 import {makeOutline, readAloud} from './workspace.js';
 import {DEFAULT_PREFS, RATE_VALUES, clearPrefs, loadPrefs, savePrefs} from './prefs.js';
+import {clearFlowerHistory} from './mascotFlower.js';
 import {postJSON} from './assist.js';
 import './studio.css';
 
@@ -108,6 +109,7 @@ function Studio() {
     setCurrent(target);
   }
   function clear() {
+    clearFlowerHistory();
     clearPrefs();
     setPrefs({...DEFAULT_PREFS});
     openArticle(null);

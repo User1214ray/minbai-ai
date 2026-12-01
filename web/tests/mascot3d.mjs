@@ -168,20 +168,21 @@ try {
       for (let i = 0; i < 4; i++) {
         await page.mouse.click(cx, cy);
         const pose = await canvas.getAttribute('data-pose');
-        const redPixels = await canvas.evaluate(el => {
+        const coloredPixels = await canvas.evaluate(el => {
           const copy = document.createElement('canvas');
           copy.width = el.width;
           copy.height = el.height;
           const ctx = copy.getContext('2d');
           ctx.drawImage(el,0,0);
           const {data} = ctx.getImageData(0,0,copy.width,copy.height);
-          let red = 0;
+          let colored = 0;
           for (let j = 0; j < data.length; j += 4) {
-            if (data[j] > 140 && data[j+1] < 105 && data[j+2] < 125 && data[j+3] > 200) red++;
+            const channels = [data[j],data[j+1],data[j+2]];
+            if (Math.max(...channels)-Math.min(...channels) > 52 && data[j+3] > 200) colored++;
           }
-          return red;
+          return colored;
         });
-        assert.equal(redPixels > 8, pose === 'OfferFlower', 'Only the flower pose should show red petals');
+        assert.equal(coloredPixels > 8, pose === 'OfferFlower', 'Only the flower pose should show a colorful bloom');
         assert.notEqual(pose, previous);
         previous = pose;
         seen.add(pose);

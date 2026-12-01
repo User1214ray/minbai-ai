@@ -87,9 +87,9 @@ cd ../server
 
 ## 刘看山 3D 形象 / Mascot model
 
-首页使用角色支线的骨骼模型 `web/public/models/liukanshan-rigged.glb`。每次进入首页，刘看山都会正面挥手。轻点会随机触发跳跃、递红花、拥抱或点头安慰。每轮四种动作各出现一次。长按约 0.3 秒后左右拖动可转身，松手后保持朝向。减少动效时显示静态姿态，模型加载失败时显示海报。
+首页使用角色支线的骨骼模型 `web/public/models/liukanshan-rigged.glb`。每次进入首页，刘看山都会正面挥手。轻点会随机触发跳跃、献花、拥抱或点头安慰。每轮四种动作各出现一次。献花有 12 种花型、10 套配色；同一标签页内任意连续 100 次献花，花款各不相同。长按约 0.3 秒后左右拖动可转身，松手后保持朝向。减少动效时显示静态姿态，模型加载失败时显示海报。
 
-The home page uses the rigged mascot from the character branch. It greets visitors on every entry. Tap for a jump, a red flower, a hug or a comforting nod, in shuffled rounds of four. Hold for about 0.3 seconds and drag horizontally to turn. Releasing keeps the chosen direction. Reduced motion uses still poses, with a poster fallback if loading fails.
+The home page uses the rigged mascot from the character branch. It greets visitors on every entry. Tap for a jump, a flower, a hug or a comforting nod, in shuffled rounds of four. Twelve flower forms and ten palettes give a different bloom on every offer in any rolling hundred within the same tab. Hold for about 0.3 seconds and drag horizontally to turn. Releasing keeps the chosen direction. Reduced motion uses still poses, with a poster fallback if loading fails.
 
 从原始模型重新生成骨骼与动画需要 Python、NumPy 和 Pillow。 / To rebuild the rig and animations from the original model, use Python with NumPy and Pillow.
 

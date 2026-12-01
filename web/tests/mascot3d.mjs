@@ -13,6 +13,10 @@ const glb = readFileSync(new URL('../public/models/liukanshan-rigged.glb', impor
 const jsonEnd = 20 + glb.readUInt32LE(12);
 const rig = JSON.parse(glb.toString('utf8', 20, jsonEnd));
 assert.ok(!rig.animations.some(clip => clip.name === 'TailPlay'));
+const greet = rig.animations.find(clip => clip.name === 'Greet');
+assert.deepEqual(greet.channels.filter(channel => channel.target.path === 'rotation')
+  .map(channel => rig.nodes[channel.target.node].name).sort(), ['Elbow.R','Head','Shoulder.R']);
+const greeting = 'hello，今天想要怎么了解世界？';
 for (const mesh of rig.meshes) {
   const arm = mesh.name.startsWith('ArmMesh.');
   const attrs = mesh.primitives[0].attributes;
@@ -117,11 +121,19 @@ try {
     await page.waitForSelector('.hero-stage[data-live="true"]', {timeout: 25000});
     const motion = await page.getAttribute('.hero-stage', 'data-motion');
     assert.equal(motion, 'reduced');
+    assert.equal(await page.locator('.welcome-bubble').textContent(), greeting);
+    assert.equal(await page.locator('canvas').getAttribute('data-pose'), 'Greet');
     await page.waitForTimeout(600);
     const a = await page.locator('.hero-stage').screenshot();
     await page.waitForTimeout(500);
     const b = await page.locator('.hero-stage').screenshot();
     assert.equal(digest(a), digest(b), '减少动效下画面仍在动');
+    await page.getByRole('textbox').fill('hi');
+    assert.equal(await page.locator('.welcome-bubble').count(), 0);
+    await page.reload();
+    await page.waitForSelector('.hero-stage[data-live="true"]');
+    assert.equal(await page.locator('.welcome-bubble').count(), 0);
+    assert.notEqual(await page.locator('canvas').getAttribute('data-pose'), 'Greet');
     assert.deepEqual(errors, []);
     results.push('reduced-motion: 静态渲染');
     await context.close();
@@ -141,6 +153,7 @@ try {
     });
     assert.equal(state.live, 'false', '模型失败时不应标记为已就绪');
     assert.ok(state.poster > 0.9, '模型失败时静态图应保持可见');
+    assert.equal(await page.locator('.welcome-bubble').textContent(), greeting);
     results.push('fallback: 静态图兜底');
     await context.close();
   }
@@ -165,6 +178,10 @@ try {
       };
     });
     assert.ok(state.width >= 120, `移动端形象过小：${state.width}`);
+    const bubble = await page.locator('.welcome-bubble').boundingBox();
+    const stage = await page.locator('.hero-stage').boundingBox();
+    assert.ok(bubble.x >= 0 && bubble.x + bubble.width <= 390 && bubble.y >= 0);
+    assert.ok(bubble.y + bubble.height <= stage.y + 1);
     assert.ok(state.overlap <= 0, `形象压住标题：${state.overlap}px`);
     assert.ok(state.overflow <= 0, `页面横向溢出：${state.overflow}px`);
     assert.deepEqual(errors, []);

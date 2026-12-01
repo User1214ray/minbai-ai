@@ -4,8 +4,9 @@ import struct
 import io
 from collections import defaultdict
 from PIL import Image
+import numpy as np
 
-from optimize_glb import DST, SRC, read_glb, shrink_texture, write_glb
+from optimize_glb import DST, SRC, read_glb, write_glb
 
 g, source = read_glb(SRC)
 views, accessors, data = [], [], bytearray()
@@ -169,6 +170,92 @@ def close_arm_socket(name):
 for side_name in ("ArmMesh.L", "ArmMesh.R"):
     close_arm_socket(side_name)
 
+atlas = Image.new("RGB", (1280, 1024))
+atlas.paste(texture.resize((1024, 1024), Image.Resampling.LANCZOS), (0, 0))
+patch_uv = {}
+
+def rebuild_flank(side):
+    # Remove the scanned contact shadow and the temporary flat socket together.
+    # Include the adjacent head band, which shares vertices with the torso.
+    rim = {}
+    for name in ("TorsoMesh", "HeadMesh"):
+        kept = []
+        for tri in parts[name]:
+            x, y, z = (sum(positions[i][k] for i in tri)/3 for k in range(3))
+            if side*x < .14 or ((y-.39)/.122)**2 + ((z-.05)/.084)**2 > 1:
+                kept.append(tri)
+                continue
+            for i, j in zip(tri, tri[1:]+tri[:1]):
+                key = tuple(sorted((positions[i], positions[j])))
+                if key in rim:
+                    del rim[key]
+                else:
+                    rim[key] = (i, j)
+        parts[name] = kept
+    border = {positions[i]:i for edge in rim.values() for i in edge}
+    # A closed local disk must have one incoming and one outgoing edge per point.
+    assert len(border) == len(rim) and len(border) > 20
+    center = tuple(sum(p[k] for p in border)/len(border) for k in range(3))
+    # Fit a local quadratic to the healthy skin, including a collar outside
+    # the cut. Its derivatives give the same curved lighting across the fill.
+    collar = {positions[i] for name in ("TorsoMesh", "HeadMesh") for tri in parts[name]
+              for i in tri if side*positions[i][0] > .14 and
+              ((positions[i][1]-.39)/.122)**2 + ((positions[i][2]-.05)/.084)**2 < 2.4}
+    def basis(y,z):
+        u,v = y-center[1], z-center[2]
+        return [1,u,v,u*u,u*v,v*v]
+    coeff = np.linalg.lstsq([basis(y,z) for _,y,z in collar],
+                            [x for x,_,_ in collar], rcond=None)[0]
+    # Extend the actual baked shading at the cut across a dedicated UV island.
+    # Inverse-distance interpolation preserves darker fur near the lower flank.
+    lower = np.min(list(border), axis=0)[1:] - .002
+    extent = np.max(list(border), axis=0)[1:] + .002 - lower
+    vgrid, ugrid = np.mgrid[:256,:256]
+    yy = lower[0] + extent[0]*(vgrid+.5)/256
+    zz = lower[1] + extent[1]*(ugrid+.5)/256
+    colors = np.zeros((256,256,3))
+    total = np.zeros((256,256))
+    for (_,y,z), i in border.items():
+        u,v = uv[i]
+        rgb = texture.getpixel((round(u*(texture.width-1)), round(v*(texture.height-1))))
+        influence = ((yy-y)**2+(zz-z)**2+1e-8)**-1.5
+        colors += influence[:,:,None]*np.array(rgb)
+        total += influence
+    top = 32 if side < 0 else 352
+    atlas.paste(Image.fromarray(np.uint8(np.rint(colors/total[:,:,None]))), (1024,top))
+    def point(p, t):
+        y,z = [center[k]+t*(p[k]-center[k]) for k in (1,2)]
+        u,v = y-center[1],z-center[2]
+        x = float(coeff @ basis(y,z)) + t**3*(p[0]-float(coeff @ basis(p[1],p[2])))
+        direction = [side, -side*(coeff[1]+2*coeff[3]*u+coeff[4]*v),
+                     -side*(coeff[2]+coeff[4]*u+2*coeff[5]*v)]
+        n = [a/math.hypot(*direction) for a in direction]
+        # Match the original normal exactly at the shared edge.
+        mix = smooth(.65,1,t)
+        normal = [a*(1-mix)+b*mix for a,b in zip(n,normals[border[p]])]
+        positions.append(p if t == 1 else (x,y,z))
+        normals.append(tuple(a/math.hypot(*normal) for a in normal))
+        patch_uv[len(uv)] = ((1024+256*(z-lower[1])/extent[1])/1280,
+                             (top+256*(y-lower[0])/extent[0])/1024)
+        uv.append((0,0))
+        return len(positions)-1
+    faces = parts["TorsoMesh"]
+    hub = point(next(iter(border)), 0)
+    previous = dict.fromkeys(border, hub)
+    for t in (.2,.4,.6,.8,1.):
+        ring = {p:point(p,t) for p in border}
+        for i,j in rim.values():
+            a,b = positions[i],positions[j]
+            faces.append((ring[a],ring[b],previous[a]))
+            if t > .2:
+                faces.append((ring[b],previous[b],previous[a]))
+        previous = ring
+
+
+for flank in (-1, 1):
+    rebuild_flank(flank)
+uv = [patch_uv.get(i, (u*1024/1280,v)) for i,(u,v) in enumerate(uv)]
+
 meshes, scene_nodes = [], [0]
 for name, faces in parts.items():
     ids = list(dict.fromkeys(i for face in faces for i in face))
@@ -241,12 +328,18 @@ for side, sign in ((".L",1),(".R",-1)):
 explain = {"Head": (2,[0,-9,-5,3,0]), "Shoulder.L": (2,[0,18,46,40,0]),
            "Elbow.L": (0,[0,-12,-36,-22,0])}
 calm = {"Head": (0,[0,7,6,2,0]), "Body": (0,[0,3,2,1,0])}
+greet = {"Head": (2,[0,6,8,7,7,6,5,2,0]),
+         "Shoulder.R": (2,[0,-5,-80,-87,-81,-88,-78,-40,0]),
+         "Elbow.R": (2,[0,0,-36,-74,-32,-71,-33,-12,0])}
 clips = [clip("Idle", [0,.8,1.6,2.4,3.2], idle, [0,.003,0,.003,0]),
+         clip("Greet",[0,.24,.61,.83,1.05,1.28,1.52,1.78,2.12],greet,[0]*9),
          clip("Jump", [0,.17,.36,.54,.73,.94], jump, [0,-.017,.09,.12,-.017,0]),
          clip("Explain",[0,.22,.49,.94,1.33],explain,[0]*5),
          clip("Comfort",[0,.36,.88,1.35,1.8],calm,[0]*5)]
 image = g["images"][0]
-jpeg, _, _ = shrink_texture(source_view(image["bufferView"]))
+encoded = io.BytesIO()
+atlas.save(encoded, format="JPEG", quality=90, optimize=True)
+jpeg = encoded.getvalue()
 image.update(bufferView=add_view(jpeg), mimeType="image/jpeg")
 data.extend(bytes(-len(data) % 4))
 g.update(nodes=nodes, meshes=meshes, scenes=[dict(nodes=scene_nodes)], scene=0, skins=[skin],

@@ -132,8 +132,8 @@ try {
     assert.equal(await page.locator('.welcome-bubble').count(), 0);
     await page.reload();
     await page.waitForSelector('.hero-stage[data-live="true"]');
-    assert.equal(await page.locator('.welcome-bubble').count(), 0);
-    assert.notEqual(await page.locator('canvas').getAttribute('data-pose'), 'Greet');
+    assert.equal(await page.locator('.welcome-bubble').textContent(), greeting);
+    assert.equal(await page.locator('canvas').getAttribute('data-pose'), 'Greet');
     assert.deepEqual(errors, []);
     results.push('reduced-motion: 静态渲染');
     await context.close();

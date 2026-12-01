@@ -5,8 +5,6 @@ import {mountMascot} from './mascot3d.js';
 
 export const mascotHeroSrc = mascotHero;
 export const mascotAvatarSrc = mascotAvatar;
-const welcomeKey = 'mingbai.mascot.welcomed';
-let welcomedHere = false;
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined'
@@ -41,6 +39,7 @@ export function MascotHero() {
     let disposed = false;
     let handle = null;
     let interrupted = false;
+    let greeted = false;
     let timer;
     function dismiss(event) {
       if (event?.detail === 'Greet') return;
@@ -49,12 +48,8 @@ export function MascotHero() {
       setWelcome(false);
     }
     function greet(animated) {
-      if (disposed || interrupted || welcomedHere) return;
-      try {
-        if (localStorage.getItem(welcomeKey)) return;
-        localStorage.setItem(welcomeKey, '1');
-      } catch { /* Storage can be unavailable in private contexts. */ }
-      welcomedHere = true;
+      if (disposed || interrupted || greeted) return;
+      greeted = true;
       setWelcome(true);
       if (animated) canvas.dispatchEvent(new CustomEvent('mascot-cue', {detail:'Greet'}));
       timer = setTimeout(() => {

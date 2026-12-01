@@ -20,8 +20,8 @@ Open the URL printed by Vite. The app runs entirely in the browser.
 在动作预览中输入“我没看懂”“我有点难过”或“我看懂了”，分别查看解释、安抚和庆祝。空闲时保持轻微待机动作。语境演示使用本地规则。
 Enter a Chinese cue for clarification, distress or success to preview the corresponding performance. The character idles quietly between interactions. The demo classifies cues locally.
 
-可编辑角色为 `web/public/models/liukanshan-rigged.glb`，含 9 个蒙皮网格、18 个关节与 5 段动画。浏览器首次进入时，刘看山歪头挥手并显示问候气泡。减少动效模式显示静态招手姿势。安装 NumPy 和 Pillow 后运行 `python docs/reference/mascot/build_character.py` 可重新生成模型。
-The rigged GLB contains nine skinned meshes, eighteen joints and five animation clips. On the first visit in a browser, the mascot tilts its head and waves beside a greeting bubble. Reduced motion shows a still greeting pose. Regenerate the model with the script above using Python, NumPy and Pillow.
+可编辑角色为 `web/public/models/liukanshan-rigged.glb`，含 9 个蒙皮网格、18 个关节与 5 段动画。每次打开或刷新首页时，刘看山歪头挥手并显示问候气泡。减少动效模式显示静态招手姿势。安装 NumPy 和 Pillow 后运行 `python docs/reference/mascot/build_character.py` 可重新生成模型。
+The rigged GLB contains nine skinned meshes, eighteen joints and five animation clips. Each time the home page opens or reloads, the mascot tilts its head and waves beside a greeting bubble. Reduced motion shows a still greeting pose. Regenerate the model with the script above using Python, NumPy and Pillow.
 
 - `web/src/mascot3d.js` — 场景、光照、动作 / scene, lighting and motion.
 - `web/public/models/liukanshan.glb` — 网页模型 / web model.

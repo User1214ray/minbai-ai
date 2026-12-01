@@ -8,6 +8,10 @@ export default function StartPage({onRead, notice}) {
   const [text,setText] = useState('');
   const [error,setError] = useState('');
   const fileRef = useRef(null);
+  const home = useRef(null);
+  function mascotCue(detail) {
+    home.current?.querySelector('.hero-canvas')?.dispatchEvent(new CustomEvent('mascot-cue', {detail}));
+  }
   const count = Array.from(text).length;
 
   function submit(event) {
@@ -24,11 +28,11 @@ export default function StartPage({onRead, notice}) {
     setTitle(current => current || file.name.replace(/\.txt$/i,''));
     setError('');
   }
-  return <main className="start">
+  return <main className="start" ref={home}>
     <MascotHero/>
     <h1>把难懂的，慢慢读懂。</h1>
     <p className="lead">放入一段文章，我们一起看。</p>
-    <form className="start-form" onSubmit={submit}>
+    <form className="start-form" onSubmit={submit} onInput={()=>mascotCue('Listen')} onBlur={()=>mascotCue('Release')}>
       <label className="visually-hidden" htmlFor="start-text">文章内容</label>
       <textarea id="start-text" rows={6} value={text} placeholder="粘贴你想读懂的内容"
         onChange={event=>{setText(event.target.value);setError('');}}/>

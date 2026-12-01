@@ -87,14 +87,14 @@ cd ../server
 
 ## 刘看山 3D 形象 / Mascot model
 
-`docs/reference/mascot/mascot3d.glb` 是图生 3D 的原始产物（9.17 MB，其中 8.21 MB 是一张 4096² PNG 纹理，网格 22369 个顶点、40000 面，无骨骼、无内置动画）。网页用的是压缩版：
+首页使用角色支线的骨骼模型 `web/public/models/liukanshan-rigged.glb`。每次进入首页，刘看山都会正面挥手。轻点跳跃，长按约 0.3 秒后左右拖动可转身，松手后保持朝向。减少动效时显示静态姿态，模型加载失败时显示海报。
+
+The home page uses the rigged mascot from the character branch. It greets visitors on every entry. Tap to jump, or hold for about 0.3 seconds and drag horizontally to turn. Releasing keeps the chosen direction. Reduced motion uses still poses, with a poster fallback if loading fails.
+
+从原始模型重新生成骨骼与动画需要 Python、NumPy 和 Pillow。 / To rebuild the rig and animations from the original model, use Python with NumPy and Pillow.
 
 ```powershell
-python docs/reference/mascot/optimize_glb.py
+python docs/reference/mascot/build_character.py
 ```
-
-脚本只把纹理降到 1024² 并转 JPEG，几何数据原样搬运，输出 `web/public/models/liukanshan.glb`（1.0 MB，−88.8%），同时写入 `optimize-report.txt`。动效由 three.js 对整体节点做程序化变换（呼吸、轻摆、跟随指针、点击小跳），three 与 GLTFLoader 以动态 import 分包，不进主包；模型加载失败或 `prefers-reduced-motion` 时退回静态图或单帧。
-
-The pipeline keeps geometry untouched and only re-encodes the texture; motion is procedural because the mesh has no skeleton or clips.
 
 [项目审查与计划 / Audit and plan](docs/AUDIT.md) · [知乎接入 / Zhihu integration](docs/ZHIHU.md) · [阶段验收 / Acceptance](docs/ACCEPTANCE.md) · [参赛资格 / Eligibility](docs/ELIGIBILITY.md)

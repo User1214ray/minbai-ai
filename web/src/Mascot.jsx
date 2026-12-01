@@ -27,21 +27,45 @@ export function MascotHero() {
   const canvasRef = useRef(null);
   const [live, setLive] = useState(false);
   const [reduced, setReduced] = useState(false);
+  const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || shouldSkip3d()) return undefined;
+    if (!canvas) return undefined;
 
     const isReduced = prefersReducedMotion();
     setReduced(isReduced);
 
     let disposed = false;
     let handle = null;
+    let interrupted = false;
+    let greeted = false;
+    let timer;
+    function dismiss(event) {
+      if (event?.detail === 'Greet') return;
+      interrupted = true;
+      clearTimeout(timer);
+      setWelcome(false);
+    }
+    function greet(animated) {
+      if (disposed || interrupted || greeted) return;
+      greeted = true;
+      setWelcome(true);
+      if (animated) canvas.dispatchEvent(new CustomEvent('mascot-cue', {detail:'Greet'}));
+      timer = setTimeout(() => {
+        setWelcome(false);
+        if (isReduced && canvas.dataset.pose === 'Greet')
+          canvas.dispatchEvent(new CustomEvent('mascot-cue', {detail:'Idle'}));
+      }, 7200);
+    }
+    canvas.addEventListener('pointerdown', dismiss);
+    canvas.addEventListener('mascot-cue', dismiss);
 
-    mountMascot(canvas, {
+    if (shouldSkip3d()) greet(false);
+    else mountMascot(canvas, {
       reducedMotion: isReduced,
-      onReady: () => { if (!disposed) setLive(true); },
-      onError: () => { if (!disposed) setLive(false); }
+      onReady: () => { if (!disposed) { setLive(true); greet(true); } },
+      onError: () => { if (!disposed) { setLive(false); greet(false); } }
     }).then(result => {
       if (disposed) result?.dispose();
       else handle = result;
@@ -49,16 +73,22 @@ export function MascotHero() {
 
     return () => {
       disposed = true;
+      clearTimeout(timer);
+      canvas.removeEventListener('pointerdown', dismiss);
+      canvas.removeEventListener('mascot-cue', dismiss);
       handle?.dispose();
       handle = null;
     };
   }, []);
 
-  return <div className="hero-stage" data-live={live ? 'true' : 'false'} data-motion={reduced ? 'reduced' : 'full'}
+  return <div className="mascot-wrap"><div className="hero-stage" data-live={live ? 'true' : 'false'} data-motion={reduced ? 'reduced' : 'full'}
     role="img" aria-label="刘看山形象">
     <img className="hero-poster" src={mascotHero} alt="" aria-hidden="true"
       width={618} height={890} decoding="async" fetchpriority="high"/>
     <canvas ref={canvasRef} className="hero-canvas" aria-hidden="true"/>
+  </div>
+    <div role="status">{welcome && <div className="welcome-bubble">hello，今天想要怎么了解世界？</div>}</div>
+    {live && <small className="mascot-hint">轻点跳跃，长按后左右拖动转身。</small>}
   </div>;
 }
 

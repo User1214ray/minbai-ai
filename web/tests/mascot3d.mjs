@@ -8,6 +8,51 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 
+import {readFileSync} from 'node:fs';
+
+const glb = readFileSync(new URL('../public/models/liukanshan-rigged.glb', import.meta.url));
+const jsonEnd = 20 + glb.readUInt32LE(12);
+const rig = JSON.parse(glb.toString('utf8', 20, jsonEnd));
+assert.ok(!rig.animations.some(clip => clip.name === 'TailPlay'));
+const greet = rig.animations.find(clip => clip.name === 'Greet');
+assert.deepEqual(greet.channels.filter(channel => channel.target.path === 'rotation')
+  .map(channel => rig.nodes[channel.target.node].name).sort(), ['Head','Shoulder.R','Wrist.R']);
+const shoulderChannel = greet.channels.find(channel => rig.nodes[channel.target.node].name === 'Shoulder.R');
+const shoulderKeys = rig.accessors[greet.samplers[shoulderChannel.sampler].output];
+const shoulderStart = jsonEnd + 8 + rig.bufferViews[shoulderKeys.bufferView].byteOffset;
+const shoulderLift = key => -2 * Math.asin(glb.readFloatLE(shoulderStart + key * 16 + 8));
+const waveTimes = rig.accessors[greet.samplers[shoulderChannel.sampler].input];
+assert.ok(waveTimes.max[0] <= 1.5, 'The full greeting should finish within a beat and a half');
+assert.ok(shoulderLift(17) - shoulderLift(16) > .035, 'Carry the lift through the first wave');
+for (const peak of [24, 40]) {
+  assert.ok(shoulderLift(peak) - shoulderLift(peak - 8) > Math.PI / 9);
+  assert.ok(shoulderLift(peak) - shoulderLift(peak + 8) > Math.PI / 9);
+}
+const wristChannel = greet.channels.find(channel => rig.nodes[channel.target.node].name === 'Wrist.R');
+const wristKeys = rig.accessors[greet.samplers[wristChannel.sampler].output];
+const wristStart = jsonEnd + 8 + rig.bufferViews[wristKeys.bufferView].byteOffset;
+// The palm faces inward (+X) at rest. Its normal should point toward the camera (+Z) during both waves.
+for (let key = 16; key <= 48; key++) {
+  const y = glb.readFloatLE(wristStart + key * 16 + 4);
+  const w = glb.readFloatLE(wristStart + key * 16 + 12);
+  assert.ok(-2 * y * w > .95, 'The greeting should show the palm throughout the wave');
+}
+const greeting = 'hello，今天想要怎么了解世界？';
+for (const mesh of rig.meshes) {
+  const arm = mesh.name.startsWith('ArmMesh.');
+  const attrs = mesh.primitives[0].attributes;
+  const indices = rig.accessors[attrs.JOINTS_0];
+  const weights = rig.accessors[attrs.WEIGHTS_0];
+  const offset = accessor => jsonEnd + 8 + rig.bufferViews[accessor.bufferView].byteOffset;
+  for (let i = 0; i < indices.count * 4; i++) {
+    if (glb.readFloatLE(offset(weights) + i * 4) <= 0) continue;
+    const joint = glb.readUInt16LE(offset(indices) + i * 2);
+    const name = rig.nodes[rig.skins[0].joints[joint]].name;
+    assert.equal(/^(Shoulder|Elbow|Wrist)\./.test(name), arm, mesh.name + ': ' + name);
+    if (arm) assert.equal(name.slice(-2), mesh.name.slice(-2));
+  }
+}
+
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.READER_TEST_URL || 'http://127.0.0.1:8091';
@@ -88,11 +133,35 @@ try {
     await page.waitForSelector('.hero-stage[data-live="true"]', {timeout: 25000});
     const motion = await page.getAttribute('.hero-stage', 'data-motion');
     assert.equal(motion, 'reduced');
-    await page.waitForTimeout(600);
-    const a = await page.locator('.hero-stage').screenshot();
+    const canvas = page.locator('canvas');
+    const frame = () => canvas.evaluate(el => el.toDataURL());
+    const a = await frame();
     await page.waitForTimeout(500);
-    const b = await page.locator('.hero-stage').screenshot();
+    const b = await frame();
     assert.equal(digest(a), digest(b), '减少动效下画面仍在动');
+    assert.equal(await page.locator('.welcome-bubble').textContent(), greeting);
+    await page.locator('#start-text').fill('test');
+    assert.equal(await page.locator('canvas').getAttribute('data-pose'), 'Listen');
+    assert.equal(await page.locator('.welcome-bubble').count(), 0);
+    await page.getByRole('button', {name:'试读一篇示例'}).click();
+    await page.getByRole('button', {name:'返回',exact:true}).click();
+    await page.waitForSelector('canvas[data-pose="Greet"]');
+    assert.equal(await page.locator('.welcome-bubble').textContent(), greeting);
+    const box = await canvas.boundingBox();
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.waitForSelector('canvas[data-turning="true"]');
+    const front = await frame();
+    await page.mouse.move(cx + box.width / 4, cy);
+    const side = await frame();
+    assert.notEqual(digest(front), digest(side), 'Dragging should turn the rendered model');
+    await page.mouse.up();
+    assert.equal(await canvas.getAttribute('data-pose'), 'Idle');
+    assert.equal(digest(await frame()), digest(side), 'The chosen direction should persist on release');
+    await page.mouse.click(cx, cy);
+    assert.equal(await canvas.getAttribute('data-pose'), 'Jump');
     assert.deepEqual(errors, []);
     results.push('reduced-motion: 静态渲染');
     await context.close();

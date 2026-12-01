@@ -5,6 +5,14 @@ export default function SourcePanel({query}) {
   const [result,setResult] = useState(null);
   const [enabled,setEnabled] = useState(null);
   const current = useRef(null);
+  const section = useRef(null);
+
+  // 卡片有最大高度且内部滚动，结果出现后若不主动滚动，链接会停在可视区外
+  useEffect(()=>{
+    if (result?.sources?.length) {
+      section.current?.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  },[result]);
 
   useEffect(()=>{
     let alive = true;
@@ -30,7 +38,7 @@ export default function SourcePanel({query}) {
   }
 
   const off = enabled === false;
-  return <section aria-label="知乎参考" className="source-panel">
+  return <section aria-label="知乎参考" className="source-panel" ref={section}>
     <h4>知乎参考</h4><p><small>查询仅发送“{query}”，结果来自知乎原始回答。</small></p>
     {off
       ? <p className="hint" data-state="off">知乎参考暂未开启（未配置官方授权），不影响上面的解释。</p>

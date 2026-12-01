@@ -39,8 +39,20 @@ cd server
 
 未配置时链路的表现（已实测）：界面把「查找相关回答」替换为一行说明，后端 `/api/sources` 返回 `status:"unavailable"` 与「本站尚未配置知乎官方授权」，阅读和解释完全不受影响。
 
-已实测的契约验证：用一个 16 位假密钥调用官方端点，服务端返回 `HTTP 200` 且 `Code=20001 Authorization failed`，说明端点地址、`Authorization: Bearer`、`X-Request-Timestamp`、`Query`/`Count` 参数形态均正确，唯一缺项是有效凭据。真实检索的返回样本仍未取得，因此「成功返回」一项保持未验收状态，不作推断。
+已实测的契约验证：先用一个 16 位假密钥调用官方端点，返回 `HTTP 200` 且 `Code=20001 Authorization failed`，确认端点地址、`Authorization: Bearer`、`X-Request-Timestamp`、`Query`/`Count` 参数形态均正确。
 
-The endpoint, bearer header, timestamp and query shape were verified against the live API with a deliberately invalid credential (`HTTP 200`, `Code=20001`). A real result sample still requires the account holder's secret, so successful retrieval remains unverified rather than assumed.
+2026-12-01 晚间取得持有人提供的 40 位访问密钥并完成真实检索验收：
+
+| 检查 / Check | 结果 / Result |
+| --- | --- |
+| 自检 `check_zhihu.py` | `HTTP 200`、`Code=0 success`，凭据按 40 位打码显示 |
+| 查询 `如何高效阅读` | 10 条返回，6 条可用（过滤后仅保留原始回答链接） |
+| 查询 `计算机 缓存` | 经 `POST /api/sources` 返回 `status:"ok"`、1 条可用回答 |
+| 链接形态 | `https://www.zhihu.com/question/<id>/answer/<id>?utm_medium=openapi_platform&utm_source=…`，保留上游溯源参数 |
+| 界面 | 概念卡「查找相关回答」可点击，返回的原始回答链接正常展示；结果出现后卡片自动滚动到可见位置 |
+
+密钥只写入 `server/.env`（已忽略，不入版本库），未出现在代码、文档或日志中。
+
+A 40-character credential supplied by the holder produced a live `Code=0` search on 2026-12-01: ten results, six canonical answer links with upstream attribution parameters, surfaced through `/api/sources` and rendered in the card. The secret stays in the gitignored `server/.env`.
 
 [官方发布清单 / Official manifest](https://developer-cdn.zhihu.com/zhihu-cli/releases/beta/manifest.json) · [官方开发者中心 / Developer portal](https://developer.zhihu.com/profile)

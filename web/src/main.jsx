@@ -18,7 +18,7 @@ function CharacterStage() {
   }
   return <main ref={stage} aria-label="刘看山互动模型">
     <MascotHero/>
-    <p>轻点让它跳一下。</p>
+    <p>轻点跳跃，长按后左右拖动转身。</p>
     <form onSubmit={send}>
       <input name="message" aria-label="给刘看山一句话" placeholder="试试说：我终于看懂了！" maxLength={240}
         onInput={() => cue('Listen')} onBlur={() => cue('Release')}/>

@@ -20,6 +20,9 @@ const shoulderChannel = greet.channels.find(channel => rig.nodes[channel.target.
 const shoulderKeys = rig.accessors[greet.samplers[shoulderChannel.sampler].output];
 const shoulderStart = jsonEnd + 8 + rig.bufferViews[shoulderKeys.bufferView].byteOffset;
 const shoulderLift = key => -2 * Math.asin(glb.readFloatLE(shoulderStart + key * 16 + 8));
+const waveTimes = rig.accessors[greet.samplers[shoulderChannel.sampler].input];
+assert.ok(waveTimes.max[0] <= 1.5, 'The full greeting should finish within a beat and a half');
+assert.ok(shoulderLift(17) - shoulderLift(16) > .035, 'Carry the lift through the first wave');
 for (const peak of [24, 40]) {
   assert.ok(shoulderLift(peak) - shoulderLift(peak - 8) > Math.PI / 9);
   assert.ok(shoulderLift(peak) - shoulderLift(peak + 8) > Math.PI / 9);
@@ -175,6 +178,23 @@ try {
     await page.waitForSelector('.hero-stage[data-live="true"]');
     assert.equal(await page.locator('.welcome-bubble').textContent(), greeting);
     assert.equal(await page.locator('canvas').getAttribute('data-pose'), 'Greet');
+    const canvas = page.locator('canvas');
+    const box = await canvas.boundingBox();
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.waitForSelector('canvas[data-turning="true"]');
+    const frame = () => canvas.evaluate(el => el.toDataURL());
+    const front = await frame();
+    await page.mouse.move(cx + box.width / 4, cy);
+    const side = await frame();
+    assert.notEqual(digest(front), digest(side), 'Dragging should turn the rendered model');
+    await page.mouse.up();
+    assert.equal(await canvas.getAttribute('data-pose'), 'Idle');
+    assert.equal(digest(await frame()), digest(side), 'The chosen direction should persist on release');
+    await page.mouse.click(cx, cy);
+    assert.equal(await canvas.getAttribute('data-pose'), 'Jump');
     assert.deepEqual(errors, []);
     results.push('reduced-motion: 静态渲染');
     await context.close();

@@ -1,8 +1,8 @@
 # 刘看山 · 互动模型 / Liukanshan Interactive Model
 
-从明白 AI 阅读工作台的 `f7f1ce5` 拆出。移动指针，刘看山会看向你；点击或轻触模型，它会跳一下。启用系统减少动态效果时显示静止姿态。模型加载失败时显示海报。
+从明白 AI 阅读工作台的 `f7f1ce5` 拆出。移动指针，刘看山会看向你；点击或轻触模型，它会跳一下。按住约 0.3 秒后左右拖动可转身，松手后保持朝向。启用系统减少动态效果时显示静止姿态。模型加载失败时显示海报。
 
-Extracted from Reader Studio at `f7f1ce5`. Move the pointer to guide the mascot's gaze. Click or tap it to hop. Reduced motion shows a still pose. A poster is available if 3D loading fails.
+Extracted from Reader Studio at `f7f1ce5`. Move the pointer to guide the mascot's gaze. Click or tap it to hop. Hold for 0.3 seconds and drag horizontally to turn it. Release to keep the chosen direction. Reduced motion shows a still pose. A poster is available if 3D loading fails.
 
 ## 本地运行 / Run locally
 

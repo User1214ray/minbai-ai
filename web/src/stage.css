@@ -4,6 +4,8 @@ main { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr);
 .hero-stage { position: relative; width: min(78vw, 47svh, 26rem); aspect-ratio: 3 / 4; }
 .hero-poster, .hero-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .hero-poster { object-fit: contain; }
+.hero-canvas { touch-action: pan-y; user-select: none; }
+.hero-stage[data-live="true"] .hero-canvas[data-turning="true"] { cursor: grabbing; }
 .mascot-wrap { position: relative; }
 .welcome-bubble {
   position: absolute; left: 82%; top: 16%; width: max-content; max-width: min(17em, 78vw);

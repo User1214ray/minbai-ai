@@ -284,7 +284,18 @@ def clip(name, times, rotations, heights):
     samples.append((len(times)-2, 1))
     def interpolate(values, i, t):
         ease = t*t*(3-2*t)
-        return values[i] + (values[i+1]-values[i])*ease
+        value = values[i] + (values[i+1]-values[i])*ease
+        if name != "Greet":
+            return value
+        # Carry velocity through intermediate poses. Stop only at a reversal.
+        def velocity(k):
+            if k == 0 or k == len(times)-1:
+                return 0
+            incoming = (values[k]-values[k-1])/(times[k]-times[k-1])
+            outgoing = (values[k+1]-values[k])/(times[k+1]-times[k])
+            return 2*incoming*outgoing/(incoming+outgoing) if incoming*outgoing > 0 else 0
+        span = times[i+1]-times[i]
+        return value + span*t*(1-t)*((1-t)*velocity(i)-t*velocity(i+1))
     frames = accessor(((times[i]+(times[i+1]-times[i])*t,) for i,t in samples),
                       "f", "SCALAR", True)
     channels, samplers = [], []
@@ -334,7 +345,7 @@ greet = {"Head": (2,[0,6,8,7,7,6,5,2,0]),
          "Shoulder.R": (2,[0,-5,-99,-131,-101,-127,-98,-46,0]),
          "Wrist.R": (1,[0,-8,-90,-90,-90,-90,-90,-48,0])}
 clips = [clip("Idle", [0,.8,1.6,2.4,3.2], idle, [0,.003,0,.003,0]),
-         clip("Greet",[0,.24,.61,.83,1.05,1.28,1.52,1.78,2.12],greet,[0]*9),
+         clip("Greet",[0,.10,.36,.54,.73,.92,1.09,1.23,1.45],greet,[0]*9),
          clip("Jump", [0,.17,.36,.54,.73,.94], jump, [0,-.017,.09,.12,-.017,0]),
          clip("Explain",[0,.22,.49,.94,1.33],explain,[0]*5),
          clip("Comfort",[0,.36,.88,1.35,1.8],calm,[0]*5)]

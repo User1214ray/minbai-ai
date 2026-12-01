@@ -130,7 +130,7 @@ export async function mountMascot(canvas, options = {}) {
 
   function frame(now) {
     if (!running) return;
-    const dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
+    const dt = last ? (now - last) / 1000 : 0.016;
     last = now;
     applyPose(now, dt);
     renderer.render(scene, camera);
@@ -150,6 +150,16 @@ export async function mountMascot(canvas, options = {}) {
   }
 
   function onPointerMove(event) {
+    if (press) {
+      if (event.pointerId !== press.id) return;
+      const dx = event.clientX - press.x;
+      if (Math.hypot(dx, event.clientY - press.y) > 7) press.moved = true;
+      if (press.turning) {
+        rig.rotation.y = press.yaw + dx * Math.PI * 2 / canvas.clientWidth;
+        if (reducedMotion) renderer.render(scene, camera);
+      }
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -184,9 +194,36 @@ export async function mountMascot(canvas, options = {}) {
   }
   canvas.addEventListener('mascot-cue', onCue);
 
+  let press = null;
+  const holdMs = 300;
   function onPointerDown(event) {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    poke();
+    if (press || !event.isPrimary || event.button !== 0) return;
+    press = {id:event.pointerId, x:event.clientX, y:event.clientY, yaw:rig.rotation.y,
+      start:event.timeStamp, moved:false, turning:false};
+    canvas.setPointerCapture(event.pointerId);
+    press.timer = setTimeout(() => {
+      press.turning = true;
+      canvas.dataset.turning = 'true';
+      resetGaze();
+      if (canvas.dataset.pose === 'Greet') onCue({detail:'Idle'});
+    }, holdMs);
+  }
+
+  function cancelPress(event) {
+    if (!press || (event?.pointerId != null && event.pointerId !== press.id)) return;
+    clearTimeout(press.timer);
+    const id = press.id;
+    press = null;
+    delete canvas.dataset.turning;
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  }
+
+  function onPointerUp(event) {
+    if (!press || event.pointerId !== press.id) return;
+    const tap = !press.turning && !press.moved && event.timeStamp - press.start < holdMs
+      && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 7;
+    cancelPress(event);
+    if (tap) poke();
   }
 
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
@@ -200,6 +237,10 @@ export async function mountMascot(canvas, options = {}) {
   if (observer) observer.observe(canvas.parentElement || canvas);
   if (intersection) intersection.observe(canvas);
   canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', cancelPress);
+  canvas.addEventListener('lostpointercapture', cancelPress);
+  window.addEventListener('blur', cancelPress);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   document.addEventListener('pointerleave', resetGaze);
 
@@ -223,6 +264,11 @@ export async function mountMascot(canvas, options = {}) {
       performanceRig.dispose();
       canvas.removeEventListener('mascot-cue', onCue);
       canvas.removeEventListener('pointerdown', onPointerDown);
+      cancelPress();
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', cancelPress);
+      canvas.removeEventListener('lostpointercapture', cancelPress);
+      window.removeEventListener('blur', cancelPress);
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerleave', resetGaze);
       document.removeEventListener('visibilitychange', onVisibility);

@@ -120,16 +120,60 @@ for p, (u, v) in zip(positions, uv):
     texel = texture.getpixel((round(u*(texture.width-1)), round(v*(texture.height-1))))
     tones[p].append(1-smooth(72, 175, sum(texel)/3))
 classified = [classify(p, sum(tones[p])/len(tones[p])) for p in positions]
-weights = [entry[1:] for entry in classified]
 parts = defaultdict(list)
 for tri in triangles:
     labels = [classified[i][0] for i in tri]
     parts[max(labels, key=labels.count)].append(tri)
 
+def attachment_weights(name, p):
+    if name.startswith("ArmMesh"):
+        side = name[-2:]
+        elbow = 1-smooth(.287, .342, p[1])
+        return ((joints["Shoulder"+side], joints["Elbow"+side], 0, 0),
+                (1-elbow, elbow, 0, 0))
+    return classify(p, 0)[1:]
+
+
+def close_arm_socket(name):
+    # Cancel interior edges by position, including duplicated UV seam vertices.
+    edges = {}
+    for triangle in parts[name]:
+        for i, j in zip(triangle, triangle[1:]+triangle[:1]):
+            key = tuple(sorted((positions[i], positions[j])))
+            if key in edges:
+                del edges[key]
+            else:
+                edges[key] = (i, j)
+    rim = {positions[i] for edge in edges.values() for i in edge}
+    center = tuple(sum(p[k] for p in rim)/len(rim) for k in range(3))
+    side = 1 if center[0] > 0 else -1
+    for arm in (True, False):
+        target = name if arm else "TorsoMesh"
+        normal_x = -side if arm else side
+        # Sample solid interior fur, keeping the white flank and black arm distinct.
+        sample = min((i for tri in parts[target] for i in tri),
+                     key=lambda i: math.dist(positions[i], (side*(.238 if arm else .15),
+                                                             .28, .065 if arm else .18)))
+        def vertex(p):
+            positions.append(p)
+            normals.append((normal_x, 0, 0))
+            uv.append(uv[sample])
+            return len(positions)-1
+        hub = vertex((center[0]+normal_x*.009, center[1], center[2]))
+        ring = {p:vertex(p) for p in rim}
+        for i,j in edges.values():
+            a,b = ring[positions[i]], ring[positions[j]]
+            parts[target].append((b,a,hub) if arm else (a,b,hub))
+
+
+for side_name in ("ArmMesh.L", "ArmMesh.R"):
+    close_arm_socket(side_name)
+
 meshes, scene_nodes = [], [0]
 for name, faces in parts.items():
     ids = list(dict.fromkeys(i for face in faces for i in face))
     local = {old: new for new, old in enumerate(ids)}
+    weights = {i:attachment_weights(name, positions[i]) for i in ids}
     attrs = dict(POSITION=accessor((positions[i] for i in ids), "3f", "VEC3", True),
                  NORMAL=accessor((normals[i] for i in ids), "3f", "VEC3"),
                  TEXCOORD_0=accessor((uv[i] for i in ids), "2f", "VEC2"),
@@ -194,18 +238,11 @@ for side, sign in ((".L",1),(".R",-1)):
     jump["Hip"+side] = (0,[0,-35,-12,-20,-35,0])
     jump["Knee"+side] = (0,[0,65,36,24,65,0])
     jump["Foot"+side] = (0,[0,-30,8,0,-30,0])
-play = {"Head": (1,[0,-8,-36,-42,-24,-4,0]),
-        "Body": (1,[0,0,-13,-19,-9,2,0]),
-        "Shoulder.R": (0,[0,0,8,35,48,-6,0]),
-        "Elbow.R": (0,[0,0,-8,-20,-32,4,0]),
-        "Tail": (1,[0,28,56,63,24,-8,0]),
-        "TailTip": (1,[0,-6,18,48,68,12,0])}
 explain = {"Head": (2,[0,-9,-5,3,0]), "Shoulder.L": (2,[0,18,46,40,0]),
            "Elbow.L": (0,[0,-12,-36,-22,0])}
 calm = {"Head": (0,[0,7,6,2,0]), "Body": (0,[0,3,2,1,0])}
 clips = [clip("Idle", [0,.8,1.6,2.4,3.2], idle, [0,.003,0,.003,0]),
          clip("Jump", [0,.17,.36,.54,.73,.94], jump, [0,-.017,.09,.12,-.017,0]),
-         clip("TailPlay",[0,.3,.75,1.12,1.43,1.95,2.4],play,[0,0,0,-.005,-.003,0,0]),
          clip("Explain",[0,.22,.49,.94,1.33],explain,[0]*5),
          clip("Comfort",[0,.36,.88,1.35,1.8],calm,[0]*5)]
 image = g["images"][0]

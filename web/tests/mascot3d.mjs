@@ -7,6 +7,26 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+
+const glb = readFileSync(new URL('../public/models/liukanshan-rigged.glb', import.meta.url));
+const jsonEnd = 20 + glb.readUInt32LE(12);
+const rig = JSON.parse(glb.toString('utf8', 20, jsonEnd));
+assert.ok(!rig.animations.some(clip => clip.name === 'TailPlay'));
+for (const mesh of rig.meshes) {
+  const arm = mesh.name.startsWith('ArmMesh.');
+  const attrs = mesh.primitives[0].attributes;
+  const indices = rig.accessors[attrs.JOINTS_0];
+  const weights = rig.accessors[attrs.WEIGHTS_0];
+  const offset = accessor => jsonEnd + 8 + rig.bufferViews[accessor.bufferView].byteOffset;
+  for (let i = 0; i < indices.count * 4; i++) {
+    if (glb.readFloatLE(offset(weights) + i * 4) <= 0) continue;
+    const joint = glb.readUInt16LE(offset(indices) + i * 2);
+    const name = rig.nodes[rig.skins[0].joints[joint]].name;
+    assert.equal(/^(Shoulder|Elbow)\./.test(name), arm, mesh.name + ': ' + name);
+    if (arm) assert.equal(name.slice(-2), mesh.name.slice(-2));
+  }
+}
 
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -73,8 +93,7 @@ try {
     await page.locator('.hero-canvas').click({position: {x: 90, y: 120}});
     await page.waitForTimeout(240);
     assert.equal(await page.title(), '刘看山 · 互动模型');
-    await page.getByRole('button', {name:'排练玩尾巴'}).click();
-    await page.waitForSelector('canvas[data-pose="TailPlay"]');
+    assert.equal(await page.getByRole('button', {name:'排练玩尾巴'}).count(), 0);
     const input = page.getByRole('textbox', {name:'给刘看山一句话'});
     for (const [message, pose] of [['我没看懂','Explain'], ['我很难过','Comfort'], ['我看懂了','Jump']]) {
       await input.fill(message);

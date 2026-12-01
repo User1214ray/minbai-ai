@@ -18,7 +18,6 @@ export function createPerformance(THREE, model, clips, reduced, onState) {
   let state = 'Idle';
   let pending = null;
   let quiet = 0;
-  let nextPlay = 9;
   let clock = 0;
   let editing = false;
   function select(name) {
@@ -59,15 +58,10 @@ export function createPerformance(THREE, model, clips, reduced, onState) {
         select('Idle');
       } else if (state === 'Attend' && quiet >= 2) {
         select('Idle');
-      } else if (!editing && state === 'Idle' && quiet >= nextPlay) {
-        quiet = 0;
-        nextPlay = 25 + Math.random()*20;
-        select('TailPlay');
       }
     }
-    const playing = state === 'TailPlay';
-    const x = playing ? -.85 : target.x;
-    const y = playing ? .55 : editing ? .35 : target.y;
+    const x = target.x;
+    const y = editing ? .35 : target.y;
     const ease = reduced ? 1 : 1-Math.exp(-dt*7);
     neck.rotation.y += (x*.24-neck.rotation.y)*ease;
     neck.rotation.x += (y*.12-neck.rotation.x)*ease;

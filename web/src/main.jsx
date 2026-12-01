@@ -18,13 +18,12 @@ function CharacterStage() {
   }
   return <main ref={stage} aria-label="刘看山互动模型">
     <MascotHero/>
-    <p>轻点让它跳一下，或停下来，看它自己玩。</p>
+    <p>轻点让它跳一下。</p>
     <form onSubmit={send}>
       <input name="message" aria-label="给刘看山一句话" placeholder="试试说：我终于看懂了！" maxLength={240}
         onInput={() => cue('Listen')} onBlur={() => cue('Release')}/>
       <button>看它回应</button>
     </form>
-    <button className="rehearse" onClick={() => cue('TailPlay')}>排练玩尾巴</button>
   </main>;
 }
 createRoot(document.getElementById('root')).render(<CharacterStage/>);

@@ -1,0 +1,44 @@
+.article-reader h2 {
+  font: 650 clamp(1.65rem, 3vw, 2.4rem)/1.4 "STIX Two Text","Songti SC",SimSun,serif;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  margin: 0 0 12px;
+}
+.article-options, .concept-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.article-options {color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 12px}
+.article-options label {display: inline-flex; align-items: center; gap: 6px; min-height: 44px}
+.article-prose {font-size: var(--reader-font-size); line-height: var(--reader-line-height); padding-block: 8px}
+.reader-paragraph {white-space: pre-wrap; overflow-wrap: anywhere; margin: 1em 0; scroll-margin: 20px}
+button.concept-term {
+  display: inline; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 2px;
+  background: transparent; color: var(--accent); font: inherit;
+  text-decoration: underline dotted; text-underline-offset: .22em; text-decoration-thickness: 1.5px;
+}
+button.concept-term:hover,button.concept-term[aria-expanded=true] {background: #e0ead9}
+.concept-card {
+  position: fixed; z-index: 5; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  border-top: 3px solid var(--accent); border-radius: 10px; padding: 15px 18px;
+  width: min(370px,calc(100vw - 16px)); max-height: min(58dvh,440px); overflow: auto;
+  box-shadow: 0 8px 32px #162c2329; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere;
+}
+.concept-card header {position: sticky; top: -15px; background: var(--paper); padding: 5px 0; align-items: flex-start}
+.concept-card header button {min-height: 40px}
+.concept-card small {color: var(--muted)}
+.concept-card h3 {margin: 0; font-size: 22px}
+.concept-card h4 {margin: 10px 0 3px; font-size: 14px; color: var(--accent)}
+.concept-card p {margin: 0 0 8px}.concept-plain {font-weight: 600}
+.concept-card blockquote {margin: 3px 0 8px; border-left: 2px solid var(--line); padding-left: 8px; color: var(--muted)}
+.passage-picker {margin: 12px 0; color: var(--muted); font-size: 14px}
+.passage-picker summary {cursor: pointer; padding: 8px 0}
+.passage-picker ol {padding-left: 22px}.passage-picker li {margin-block: 4px}
+.article-reader .help-panel {margin-top: 12px}
+@media (max-width: 640px), (hover: none) {
+  .concept-card {left: 8px !important;
+    width: calc(100vw - 16px); max-height: 45dvh; padding: 12px 15px}
+  .concept-card header {top: -12px}
+}

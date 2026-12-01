@@ -80,14 +80,17 @@ async def read_payload(request, limit=BYTE_LIMIT):
 async def health():
     return reply({"status":"ok",
                   "text_model":bool(os.getenv("READER_AI_API_KEY") and os.getenv("READER_AI_MODEL")),
-                  "vision_model":bool(os.getenv("READER_VISION_MODEL"))})
+                  "vision_model":bool(os.getenv("READER_VISION_MODEL")),
+                  "zhihu":bool(os.getenv("ZHIHU_ACCESS_SECRET","").strip())})
 
 
 @app.get("/api/v1/capabilities")
 async def capabilities():
     configured = bool(os.getenv("READER_AI_API_KEY") and os.getenv("READER_AI_MODEL"))
+    zhihu = bool(os.getenv("ZHIHU_ACCESS_SECRET","").strip())
     return reply({"status":"ok","text":configured,
                   "screen":bool(configured and os.getenv("READER_VISION_MODEL")),
+                  "zhihu":zhihu,
                   "transcription":"browser",
                   "note":"语音识别由浏览器提供，本站不接收音频上传；截图仅在确认后发送一次。",
                   "limits":{"command":MAX_COMMAND,"focus":400,"context":1600,

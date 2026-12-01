@@ -15,8 +15,32 @@ The official distribution manifest and verified skill archive define the contrac
 
 The adapter requests up to ten results, filters by answer type and canonical HTTPS answer path, deduplicates answer IDs, preserves upstream attribution parameters and ranking. Original titles remain separate from generated explanations.
 
-本地策略为单进程 180 秒、最多 128 个公开查询，合并并发请求。官方业务码 20001 表示鉴权失败，30001 表示限频。无授权、网络失败、超时、无结果分别处理。具体账号额度取决于授权。本站未配置知乎密钥，真实搜索成功返回仍待验收。
+本地策略为单进程 180 秒、最多 128 个公开查询，合并并发请求。官方业务码 20001 表示鉴权失败，30001 表示限频。无授权、网络失败、超时、无结果分别处理。具体账号额度取决于授权。
 
 The single-process cache retains up to 128 public queries for 180 seconds and coalesces in-flight requests. Authentication failures, rate limits, empty lists and outages have distinct outcomes. Account-specific quotas and a successful live search require an authorized credential.
+
+## 配置与自检 / Configure and verify
+
+密钥不在仓库里，只能由持有人在本地写入 `server/.env`。这一步留白不是疏漏：把凭据写进代码或镜像等于公开它。
+
+```bash
+# 1. 写入密钥（server/.env 已在 .gitignore 内，不会进版本库）
+ZHIHU_ACCESS_SECRET=<知乎开放平台访问密钥>
+
+# 2. 自检，确认能真的查到知乎原始回答
+cd server
+./.venv/Scripts/python.exe check_zhihu.py
+./.venv/Scripts/python.exe check_zhihu.py 如何高效阅读   # 可指定查询词
+
+# 3. 重启服务，界面里的「知乎参考」由「暂未开启」恢复为可点击
+```
+
+`check_zhihu.py` 只读本地 `.env`、只发一次 GET，凭据在输出中始终打码，结果会直接告诉你问题出在哪一层：未配置、连不上、HTTP 非 200、业务码非 0（附 20001/30001 的中文解释）、还是查到了但没有可用的原始回答。
+
+未配置时链路的表现（已实测）：界面把「查找相关回答」替换为一行说明，后端 `/api/sources` 返回 `status:"unavailable"` 与「本站尚未配置知乎官方授权」，阅读和解释完全不受影响。
+
+已实测的契约验证：用一个 16 位假密钥调用官方端点，服务端返回 `HTTP 200` 且 `Code=20001 Authorization failed`，说明端点地址、`Authorization: Bearer`、`X-Request-Timestamp`、`Query`/`Count` 参数形态均正确，唯一缺项是有效凭据。真实检索的返回样本仍未取得，因此「成功返回」一项保持未验收状态，不作推断。
+
+The endpoint, bearer header, timestamp and query shape were verified against the live API with a deliberately invalid credential (`HTTP 200`, `Code=20001`). A real result sample still requires the account holder's secret, so successful retrieval remains unverified rather than assumed.
 
 [官方发布清单 / Official manifest](https://developer-cdn.zhihu.com/zhihu-cli/releases/beta/manifest.json) · [官方开发者中心 / Developer portal](https://developer.zhihu.com/profile)

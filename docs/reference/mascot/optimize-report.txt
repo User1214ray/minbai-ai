@@ -1,0 +1,9 @@
+source           mascot3d.glb  8953 KB
+output           C:\mingbai-ai\reader-studio\web\public\models\liukanshan.glb  1004 KB
+reduction        88.8%
+texture before   4096x4096 PNG 8018 KB
+texture after    1024x1024 JPEG q88 69 KB
+vertices         22369
+indices          120000
+animations       0
+skins            0

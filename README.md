@@ -33,9 +33,19 @@ Open [local workspace](http://127.0.0.1:8091). For hot reload, run `npm run dev`
 | `READER_AI_API_KEY` | 上述服务的服务端密钥。 / A server-only credential for that endpoint. |
 | `READER_VISION_MODEL` | 可选，用户确认后的截图解释所用视觉模型（如 `qwen3-vl-plus`）。留空则关闭截图理解。 / Optional vision model for one confirmed screenshot. |
 | `READER_AI_CA_BUNDLE` | 可选，自定义 CA 证书路径。托管 Linux 默认优先系统证书库。 / Optional CA bundle override. |
-| `ZHIHU_ACCESS_SECRET` | 知乎官方授权的黑客松开发凭据。 / Official Zhihu hackathon developer credential. |
+| `ZHIHU_ACCESS_SECRET` | 知乎官方授权的黑客松开发凭据。留空时“知乎参考”显示未开启，其余功能不受影响。 / Official Zhihu hackathon developer credential. |
 
 无密钥时可导入和阅读文章、打开内置概念卡、改变显示方式、查看文章结构。在线请求返回可见状态。 / Without credentials, local reading, built-in cards, display controls and document structure remain available.
+
+知乎凭据填进 `server/.env` 后，用一条命令自检（凭据在输出中打码，只发一次 GET）：
+
+```powershell
+cd server
+.\.venv\Scripts\python check_zhihu.py                 # 自查是否连通并返回可用回答
+.\.venv\Scripts\python check_zhihu.py 如何高效阅读      # 指定查询词
+```
+
+After adding the Zhihu credential, verify it with `check_zhihu.py`; the script prints a masked key and one request result.
 
 ```sh
 docker build -t mingbai-reader .
@@ -73,6 +83,18 @@ cd ../server
 .\.venv\Scripts\python -m pytest -q
 ```
 
-服务启动后，在 `web` 运行 `npx playwright install chromium` 和 `npm run test:browser`，再运行 `node tests/assist-browser.mjs` 验证语音指令、截图确认和全部停止。可用 `CHROMIUM_EXECUTABLE` 指向已安装的 Chromium，可用 `READER_TEST_URL` 指定测试服务。 / With the service running, run the browser suites in `web`. An installed Chromium executable or an alternative service URL can be supplied via the corresponding environment variable.
+服务启动后，在 `web` 运行 `npx playwright install chromium` 和 `npm run test:browser`，再运行 `node tests/assist-browser.mjs` 验证语音指令、截图确认和全部停止，运行 `node tests/mascot3d.mjs` 验证 3D 形象的加载、动效、减少动效与降级。可用 `CHROMIUM_EXECUTABLE` 指向已安装的 Chromium，可用 `READER_TEST_URL` 指定测试服务。 / With the service running, run the browser suites in `web`. An installed Chromium executable or an alternative service URL can be supplied via the corresponding environment variable.
+
+## 刘看山 3D 形象 / Mascot model
+
+`docs/reference/mascot/mascot3d.glb` 是图生 3D 的原始产物（9.17 MB，其中 8.21 MB 是一张 4096² PNG 纹理，网格 22369 个顶点、40000 面，无骨骼、无内置动画）。网页用的是压缩版：
+
+```powershell
+python docs/reference/mascot/optimize_glb.py
+```
+
+脚本只把纹理降到 1024² 并转 JPEG，几何数据原样搬运，输出 `web/public/models/liukanshan.glb`（1.0 MB，−88.8%），同时写入 `optimize-report.txt`。动效由 three.js 对整体节点做程序化变换（呼吸、轻摆、跟随指针、点击小跳），three 与 GLTFLoader 以动态 import 分包，不进主包；模型加载失败或 `prefers-reduced-motion` 时退回静态图或单帧。
+
+The pipeline keeps geometry untouched and only re-encodes the texture; motion is procedural because the mesh has no skeleton or clips.
 
 [项目审查与计划 / Audit and plan](docs/AUDIT.md) · [知乎接入 / Zhihu integration](docs/ZHIHU.md) · [阶段验收 / Acceptance](docs/ACCEPTANCE.md) · [参赛资格 / Eligibility](docs/ELIGIBILITY.md)

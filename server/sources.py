@@ -16,6 +16,13 @@ def outcome(status, message):
     return {"status":status,"sources":[],"message":message}
 
 
+def auth_headers(secret, moment=None):
+    """知乎开放平台要求的鉴权头。自检脚本复用这里，避免两处各写一份。"""
+    return {"Authorization":"Bearer "+secret,
+            "X-Request-Timestamp":str(int(time.time() if moment is None else moment)),
+            "Content-Type":"application/json"}
+
+
 def public_term(term):
     return isinstance(term,str) and bool(re.fullmatch(r"[\w\u3400-\u9fff ·-]{1,48}",term)) and not re.search(r"\d{5,}|病历|身份证|银行卡|诊断书|手机号",term)
 
@@ -47,8 +54,8 @@ async def official_search(term):
         return outcome("unavailable","本站尚未配置知乎官方授权，可继续阅读本地解释。")
     try:
         async with asyncio.timeout(8), httpx.AsyncClient(timeout=7) as client:
-            response = await client.get(ENDPOINT,params={"Query":term,"Count":10},headers={
-                "Authorization":"Bearer "+secret,"X-Request-Timestamp":str(int(time.time())),"Content-Type":"application/json"})
+            response = await client.get(ENDPOINT,params={"Query":term,"Count":10},
+                                        headers=auth_headers(secret))
             if response.status_code in (401,403):
                 return outcome("unavailable","知乎授权暂不可用。")
             if response.status_code==429:

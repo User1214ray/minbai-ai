@@ -1,12 +1,65 @@
-import React from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import mascotHero from './assets/liukanshan.png';
 import mascotAvatar from './assets/liukanshan-avatar.png';
+import {mountMascot} from './mascot3d.js';
 
 export const mascotHeroSrc = mascotHero;
 export const mascotAvatarSrc = mascotAvatar;
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function shouldSkip3d() {
+  if (typeof window === 'undefined') return true;
+  const connection = navigator.connection;
+  if (connection && connection.saveData) return true;
+  return false;
+}
+
+/**
+ * 首页形象。默认先显示静态图，3D 场景就位后再淡入覆盖；
+ * 任何一步失败都留在静态图上，不影响页面其余部分。
+ */
 export function MascotHero() {
-  return <img className="hero" src={mascotHero} alt="刘看山形象" width={618} height={890} decoding="async"/>;
+  const canvasRef = useRef(null);
+  const [live, setLive] = useState(false);
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || shouldSkip3d()) return undefined;
+
+    const isReduced = prefersReducedMotion();
+    setReduced(isReduced);
+
+    let disposed = false;
+    let handle = null;
+
+    mountMascot(canvas, {
+      reducedMotion: isReduced,
+      onReady: () => { if (!disposed) setLive(true); },
+      onError: () => { if (!disposed) setLive(false); }
+    }).then(result => {
+      if (disposed) result?.dispose();
+      else handle = result;
+    });
+
+    return () => {
+      disposed = true;
+      handle?.dispose();
+      handle = null;
+    };
+  }, []);
+
+  return <div className="hero-stage" data-live={live ? 'true' : 'false'} data-motion={reduced ? 'reduced' : 'full'}
+    role="img" aria-label="刘看山形象">
+    <img className="hero-poster" src={mascotHero} alt="" aria-hidden="true"
+      width={618} height={890} decoding="async" fetchpriority="high"/>
+    <canvas ref={canvasRef} className="hero-canvas" aria-hidden="true"/>
+  </div>;
 }
 
 export function MascotAvatar() {

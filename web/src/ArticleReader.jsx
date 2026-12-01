@@ -298,8 +298,9 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
                       onPointerLeave={scheduleClose}
                       onClick={event=>{
                         const paragraph = parts.map(p=>p.text).join('');
-                        if (matchMedia('(hover:hover)').matches && matchMedia('(min-width:761px)').matches
-                            && event.pointerType === 'mouse') {
+                        // 点击事件是 MouseEvent，没有 pointerType；能不能用悬浮卡片只看视口与悬停能力，
+                        // 否则桌面上的每一次点击都会掉进移动端的底部面板。
+                        if (matchMedia('(hover:hover)').matches && matchMedia('(min-width:761px)').matches) {
                           openCard(concept,paragraph,event.currentTarget,true);
                         } else {
                           setActive(null);

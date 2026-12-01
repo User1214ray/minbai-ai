@@ -73,6 +73,15 @@ try {
     await page.locator('.hero-canvas').click({position: {x: 90, y: 120}});
     await page.waitForTimeout(240);
     assert.equal(await page.title(), '刘看山 · 互动模型');
+    await page.getByRole('button', {name:'排练玩尾巴'}).click();
+    await page.waitForSelector('canvas[data-pose="TailPlay"]');
+    const input = page.getByRole('textbox', {name:'给刘看山一句话'});
+    for (const [message, pose] of [['我没看懂','Explain'], ['我很难过','Comfort'], ['我看懂了','Jump']]) {
+      await input.fill(message);
+      await page.waitForSelector('canvas[data-pose="Listen"]');
+      await input.press('Enter');
+      await page.waitForSelector('canvas[data-pose="'+pose+'"]');
+    }
     assert.equal(await page.locator('textarea').count(), 0);
     assert.deepEqual(errors, []);
     results.push('desktop: 模型加载 / 待机动效 / 点击反应');

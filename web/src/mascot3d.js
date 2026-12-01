@@ -1,12 +1,6 @@
-/**
- * 刘看山的 3D 舞台。
- *
- * 模型（混元 To3D 输出）没有骨骼也没有内置动画，所以全部动效都是对整体
- * 节点做程序化变换：呼吸、轻微摇摆、跟随指针的注视、点击时的一次小跳。
- * 视觉目标很克制 —— 首页上它应该像「在这里待着」，而不是一个转圈的展品。
- */
+import {createPerformance} from './performance.js';
 
-const MODEL_URL = `${import.meta.env.BASE_URL}models/liukanshan.glb`;
+const MODEL_URL = `${import.meta.env.BASE_URL}models/liukanshan-rigged.glb`;
 
 // 模型是正面对着相机生成的，略转一点才像「站在那儿」而不是证件照
 const BASE_YAW = 0.42;
@@ -108,6 +102,10 @@ export async function mountMascot(canvas, options = {}) {
     pointerInside: false
   };
 
+  const performanceRig = createPerformance(THREE, model, gltf.animations, reducedMotion, state => {
+    canvas.dataset.pose = state;
+  });
+  canvas.dataset.pose = 'Idle';
   function resize() {
     const parent = canvas.parentElement;
     if (!parent) return;
@@ -116,43 +114,17 @@ export async function mountMascot(canvas, options = {}) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // 竖屏时稍微退后一点，别让耳朵被裁掉
-    camera.position.z = camera.aspect < 0.95 ? 2.46 : 2.26;
+    camera.position.z = camera.aspect < 0.95 ? 3.05 : 2.85;
+    camera.lookAt(0, .61, 0);
     camera.updateProjectionMatrix();
   }
 
   function applyPose(time, dt) {
-    const idle = reducedMotion ? 0 : time;
-    const sway = Math.sin(idle / 2400);
-    const breath = Math.sin(idle / 1500);
-
-    // 指针注视：快进慢出，避免抖动
-    const ease = 1 - Math.pow(0.0016, Math.max(dt, 0.001));
-    motion.gaze.x += (motion.target.x - motion.gaze.x) * ease;
-    motion.gaze.y += (motion.target.y - motion.gaze.y) * ease;
-
-    let hop = 0;
-    let tilt = 0;
-    let squash = 0;
-    const since = (time - motion.pokeAt) / 1000;
-    if (since >= 0 && since < 0.9) {
-      const progress = since / 0.9;
-      hop = Math.sin(progress * Math.PI) * 0.05;
-      tilt = Math.sin(progress * Math.PI * 2) * 0.05;
-      squash = Math.sin(progress * Math.PI) * 0.035;
-    }
-
-    rig.rotation.y = BASE_YAW + motion.gaze.x * 0.4 + sway * 0.045 + tilt;
-    rig.rotation.x = motion.gaze.y * 0.16;
-    rig.rotation.z = sway * 0.012;
-    rig.position.y = hop + breath * 0.008;
-
-    const stretch = 1 + squash * 0.6 - breath * 0.006;
-    const widen = 1 - squash * 0.5 + breath * 0.005;
-    const base = 1 / (size.y || 1);
-    rig.scale.set(base * widen, base * stretch, base * widen);
-
-    shadow.scale.setScalar(1 - hop * 1.6);
-    shadow.material.opacity = 0.16 - hop * 0.7;
+    performanceRig.tick(dt, motion.target);
+    rig.rotation.y = BASE_YAW;
+    const height = model.getObjectByName('Root').position.y;
+    shadow.scale.setScalar(1 - Math.max(0,height)*1.6);
+    shadow.material.opacity = .16 - Math.max(0,height)*.65;
   }
 
   let raf = 0;
@@ -195,6 +167,7 @@ export async function mountMascot(canvas, options = {}) {
   }
 
   function poke() {
+    performanceRig.cue('Jump');
     motion.pokeAt = performance.now();
     if (reducedMotion) {
       applyPose(motion.pokeAt, 0.016);
@@ -203,6 +176,16 @@ export async function mountMascot(canvas, options = {}) {
     }
     start();
   }
+
+  function onCue(event) {
+    if (event.detail === 'Release') performanceRig.release();
+    else performanceRig.cue(event.detail);
+    if (reducedMotion) {
+      performanceRig.tick(0, motion.target);
+      renderer.render(scene, camera);
+    }
+  }
+  canvas.addEventListener('mascot-cue', onCue);
 
   function onPointerDown(event) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -240,6 +223,8 @@ export async function mountMascot(canvas, options = {}) {
     poke,
     dispose() {
       stop();
+      performanceRig.dispose();
+      canvas.removeEventListener('mascot-cue', onCue);
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerleave', resetGaze);

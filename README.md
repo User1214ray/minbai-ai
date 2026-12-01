@@ -17,6 +17,12 @@ Open the URL printed by Vite. The app runs entirely in the browser.
 
 ## 开发 / Development
 
+在动作预览中输入“我没看懂”“我有点难过”或“我看懂了”，分别查看解释、安抚和庆祝。点击“排练玩尾巴”后开始打字，可以打断动作。首次闲置约 9 秒后也会触发。语境演示使用本地规则。  
+Enter a Chinese cue for clarification, distress or success to preview the corresponding performance. Start typing during tail play to interrupt it. Tail play also starts after about nine seconds of initial inactivity. The demo classifies cues locally.
+
+可编辑角色为 `web/public/models/liukanshan-rigged.glb`，含 9 个蒙皮网格、18 个关节与 5 段动画。装有 Pillow 的 Python 环境可运行 `python docs/reference/mascot/build_character.py` 重新生成。  
+The rigged GLB contains nine skinned meshes, eighteen joints and five animation clips. Regenerate it from the original model with the script above using Python and Pillow.
+
 - `web/src/mascot3d.js` — 场景、光照、动作 / scene, lighting and motion.
 - `web/public/models/liukanshan.glb` — 网页模型 / web model.
 - `docs/reference/mascot/` — 原始模型与压缩脚本 / source model and optimization script.

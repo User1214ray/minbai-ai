@@ -8,7 +8,7 @@ export async function explainPassage({focus, context, mode = 'plain', domain = '
   try {
     const response = await fetcher('/api/explain', {
       method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store',
-      credentials:'omit', signal:controller.signal, body:JSON.stringify({focus,context,mode,domain}),
+      signal:controller.signal, body:JSON.stringify({focus,context,mode,domain}),
     });
     const data = await response.json().catch(() => null);
     if (response.ok && data?.status === 'ok') return data;

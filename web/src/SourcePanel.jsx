@@ -12,7 +12,7 @@ export default function SourcePanel({query}) {
     const timer = setTimeout(()=>request.abort(),12000);
     try {
       const response = await fetch('/api/sources',{method:'POST',headers:{'Content-Type':'application/json'},
-        credentials:'omit',cache:'no-store',body:JSON.stringify({term:query}),signal:request.signal});
+        cache:'no-store',body:JSON.stringify({term:query}),signal:request.signal});
       const data = await response.json();
       if (!request.signal.aborted) setResult(data);
     } catch {

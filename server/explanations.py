@@ -10,6 +10,16 @@ MODES = dict(plain="用清晰自然的白话解释", brief="用一句简短的�
              points="提取核心观点", cause="区分因果与相关，不确定时说明", terms="解释影响理解的术语",
              analogy="检查用户指定领域是否有可靠的结构相似性", simpler="改用更短的常用词，从第一步重新解释")
 
+
+def ca_bundle():
+    """Hosted Linux images may ship a certifi bundle that cannot validate the chain."""
+    override = os.getenv("READER_AI_CA_BUNDLE", "").strip()
+    if override:
+        return override
+    system = "/etc/ssl/certs/ca-certificates.crt"
+    return system if os.path.exists(system) else True
+
+
 async def chat(system, data):
     base = os.getenv("READER_AI_BASE_URL", "").strip().rstrip("/")
     key = os.getenv("READER_AI_API_KEY", "").strip()
@@ -20,7 +30,7 @@ async def chat(system, data):
                "messages":[{"role":"system","content":system},
                            {"role":"user","content":json.dumps(data,ensure_ascii=False)}]}
     try:
-        async with asyncio.timeout(30), httpx.AsyncClient(timeout=25) as client:
+        async with asyncio.timeout(30), httpx.AsyncClient(timeout=25, verify=ca_bundle()) as client:
             async with client.stream("POST",base+"/chat/completions",json=payload,
                                      headers={"Authorization":"Bearer "+key}) as response:
                 if response.status_code != 200:

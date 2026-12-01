@@ -71,7 +71,7 @@ function excerptAround(paragraph, focus, from = paragraph.indexOf(focus)) {
   return paragraph.slice(Math.max(0,index-220), index+focus.length+220);
 }
 
-export default function ArticleReader({title, text, onEdit}) {
+export default function ArticleReader({title, text, onEdit, onSelection}) {
   const [extra,setExtra] = useState([]);
   const [discovery,setDiscovery] = useState('');
   const discoveryRequest = useRef(null);
@@ -84,7 +84,7 @@ export default function ArticleReader({title, text, onEdit}) {
     const timer = setTimeout(()=>request.abort(),35000);
     try {
       const response = await fetch('/api/concepts',{method:'POST',headers:{'Content-Type':'application/json'},
-        cache:'no-store',credentials:'omit',signal:request.signal,body:JSON.stringify({text})});
+        cache:'no-store',signal:request.signal,body:JSON.stringify({text})});
       const data = await response.json();
       if (!response.ok || data.status!=='ok') {setDiscovery(data.message || '识别服务暂不可用。');return;}
       setExtra(data.cards);
@@ -167,6 +167,7 @@ export default function ArticleReader({title, text, onEdit}) {
     before.setEnd(range.startContainer, range.startOffset);
     const context = excerptAround(sourceText,focus,before.toString().length);
     setSelection({focus,context});
+    onSelection?.({focus,context});
     setNotice('');
   }
   useEffect(() => {

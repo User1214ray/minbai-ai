@@ -60,10 +60,11 @@ export function createPerformance(THREE, model, clips, reduced, onState) {
         select('Idle');
       }
     }
-    const x = target.x;
-    const y = editing ? .35 : target.y;
+    const greeting = state === 'Greet';
+    const x = greeting ? 0 : target.x;
+    const y = greeting ? 0 : editing ? .35 : target.y;
     const ease = reduced ? 1 : 1-Math.exp(-dt*7);
-    neck.rotation.y += (x*.24-neck.rotation.y)*ease;
+    neck.rotation.y += (x*.36-neck.rotation.y)*ease;
     neck.rotation.x += (y*.12-neck.rotation.x)*ease;
     eyes.forEach((eye,i) => {
       const speed = reduced ? 1 : 1-Math.exp(-dt*24);

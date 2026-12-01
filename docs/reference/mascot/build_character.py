@@ -69,6 +69,7 @@ for side, sign in (("L", 1), ("R", -1)):
         ("Eye", "Head", .131, .576, .19),
         ("Shoulder", "Body", .187, .418, .053),
         ("Elbow", "Shoulder."+side, .220, .315, .054),
+        ("Wrist", "Elbow."+side, .231, .275, .059),
         ("Hip", "Body", .104, .155, .046),
         ("Knee", "Hip."+side, .107, .09, .046),
         ("Foot", "Knee."+side, .113, .043, .046)):
@@ -130,8 +131,9 @@ def attachment_weights(name, p):
     if name.startswith("ArmMesh"):
         side = name[-2:]
         elbow = 1-smooth(.287, .342, p[1])
-        return ((joints["Shoulder"+side], joints["Elbow"+side], 0, 0),
-                (1-elbow, elbow, 0, 0))
+        wrist = 1-smooth(.253, .296, p[1])
+        return ((joints["Shoulder"+side], joints["Elbow"+side], joints["Wrist"+side], 0),
+                (1-elbow, elbow*(1-wrist), elbow*wrist, 0))
     return classify(p, 0)[1:]
 
 
@@ -330,7 +332,8 @@ explain = {"Head": (2,[0,-9,-5,3,0]), "Shoulder.L": (2,[0,18,46,40,0]),
 calm = {"Head": (0,[0,7,6,2,0]), "Body": (0,[0,3,2,1,0])}
 greet = {"Head": (2,[0,6,8,7,7,6,5,2,0]),
          "Shoulder.R": (2,[0,-5,-80,-87,-81,-88,-78,-40,0]),
-         "Elbow.R": (2,[0,0,-36,-74,-32,-71,-33,-12,0])}
+         "Elbow.R": (2,[0,0,-55,-84,-56,-82,-54,-12,0]),
+         "Wrist.R": (1,[0,-8,-86,-92,-88,-92,-86,-48,0])}
 clips = [clip("Idle", [0,.8,1.6,2.4,3.2], idle, [0,.003,0,.003,0]),
          clip("Greet",[0,.24,.61,.83,1.05,1.28,1.52,1.78,2.12],greet,[0]*9),
          clip("Jump", [0,.17,.36,.54,.73,.94], jump, [0,-.017,.09,.12,-.017,0]),

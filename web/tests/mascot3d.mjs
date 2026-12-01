@@ -15,7 +15,16 @@ const rig = JSON.parse(glb.toString('utf8', 20, jsonEnd));
 assert.ok(!rig.animations.some(clip => clip.name === 'TailPlay'));
 const greet = rig.animations.find(clip => clip.name === 'Greet');
 assert.deepEqual(greet.channels.filter(channel => channel.target.path === 'rotation')
-  .map(channel => rig.nodes[channel.target.node].name).sort(), ['Elbow.R','Head','Shoulder.R']);
+  .map(channel => rig.nodes[channel.target.node].name).sort(), ['Elbow.R','Head','Shoulder.R','Wrist.R']);
+const wristChannel = greet.channels.find(channel => rig.nodes[channel.target.node].name === 'Wrist.R');
+const wristKeys = rig.accessors[greet.samplers[wristChannel.sampler].output];
+const wristStart = jsonEnd + 8 + rig.bufferViews[wristKeys.bufferView].byteOffset;
+// The palm faces inward (+X) at rest. Its normal should point toward the camera (+Z) during both waves.
+for (let key = 16; key <= 48; key++) {
+  const y = glb.readFloatLE(wristStart + key * 16 + 4);
+  const w = glb.readFloatLE(wristStart + key * 16 + 12);
+  assert.ok(-2 * y * w > .95, 'The greeting should show the palm throughout the wave');
+}
 const greeting = 'hello，今天想要怎么了解世界？';
 for (const mesh of rig.meshes) {
   const arm = mesh.name.startsWith('ArmMesh.');
@@ -27,7 +36,7 @@ for (const mesh of rig.meshes) {
     if (glb.readFloatLE(offset(weights) + i * 4) <= 0) continue;
     const joint = glb.readUInt16LE(offset(indices) + i * 2);
     const name = rig.nodes[rig.skins[0].joints[joint]].name;
-    assert.equal(/^(Shoulder|Elbow)\./.test(name), arm, mesh.name + ': ' + name);
+    assert.equal(/^(Shoulder|Elbow|Wrist)\./.test(name), arm, mesh.name + ': ' + name);
     if (arm) assert.equal(name.slice(-2), mesh.name.slice(-2));
   }
 }
@@ -123,6 +132,30 @@ try {
     assert.equal(motion, 'reduced');
     assert.equal(await page.locator('.welcome-bubble').textContent(), greeting);
     assert.equal(await page.locator('canvas').getAttribute('data-pose'), 'Greet');
+    // Across the face, the two eyes must remain visible on either side of the nose.
+    const features = await page.locator('canvas').evaluate(canvas => {
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const ctx = copy.getContext('2d');
+      ctx.drawImage(canvas, 0, 0);
+      const {data} = ctx.getImageData(0, 0, copy.width, copy.height);
+      const runs = [];
+      let last = -2;
+      for (let x = Math.floor(copy.width * .28); x < copy.width * .73; x++) {
+        for (let y = Math.floor(copy.height * .37); y < copy.height * .48; y++) {
+          const i = 4 * (y * copy.width + x);
+          if (data[i + 3] < 220 || data[i] > 60) continue;
+          if (x !== last + 1) runs.push(0);
+          runs[runs.length - 1]++;
+          last = x;
+          break;
+        }
+      }
+      return runs;
+    });
+    assert.equal(features.length, 3, 'Both eyes and the nose should be visible');
+    assert.ok(features[1] > 2 * Math.max(features[0], features[2]));
     await page.waitForTimeout(600);
     const a = await page.locator('.hero-stage').screenshot();
     await page.waitForTimeout(500);

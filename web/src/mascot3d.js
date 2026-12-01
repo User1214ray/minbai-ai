@@ -2,8 +2,6 @@ import {createPerformance} from './performance.js';
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/liukanshan-rigged.glb`;
 
-// 模型是正面对着相机生成的，略转一点才像「站在那儿」而不是证件照
-const BASE_YAW = 0.42;
 const FORWARD = { x: 0, y: 0 };
 
 export async function mountMascot(canvas, options = {}) {
@@ -121,7 +119,6 @@ export async function mountMascot(canvas, options = {}) {
 
   function applyPose(time, dt) {
     performanceRig.tick(dt, motion.target);
-    rig.rotation.y = BASE_YAW;
     const height = model.getObjectByName('Root').position.y;
     shadow.scale.setScalar(1 - Math.max(0,height)*1.6);
     shadow.material.opacity = .16 - Math.max(0,height)*.65;

@@ -8,9 +8,18 @@ A reading workspace built around the original text. Switch between the original 
 
 ## 阅读页语音问答 / Voice Q&A in the reader
 
-阅读时可点右侧「问明白 AI」，手动开启语音唤醒，再说「明白 AI，给我解释一下缓存是什么意思」。助手只把问题、相关原文片段发给解释服务，气泡显示结果，并在设备支持时朗读。切到后台、离开阅读页或收起助手会停止监听；不支持语音识别时可以打字提问。
+阅读时可点右侧「问明白 AI」，手动开启语音唤醒，再说「明白 AI，给我解释一下缓存是什么意思」。上下滑动气泡可查看本次阅读的历史，追问时会使用最近四轮问答。设备语音可用时自动朗读，也可点「云端中文朗读」。切到后台、离开阅读页或收起助手会停止监听。
 
-While reading, open the side assistant and enable voice wake-up. Say “明白 AI” followed by a question. The explanation service receives the question and a relevant excerpt. The answer appears in a bubble and is read aloud when supported. Listening stops when the page is hidden, you leave the article, or you close the assistant. You can also type a question.
+While reading, open the side assistant and enable voice wake-up. Say “明白 AI” followed by a question. Scroll through the bubbles for this reading session. Follow-ups use up to four previous exchanges. The device reads aloud when supported, with on-demand cloud Mandarin narration also available. Listening stops when the page is hidden, you leave the article or you close the assistant.
+
+「方言录音」支持阿里云 Qwen ASR 的普通话、粤语、四川话、闽南话和吴语识别。每次录音最长 12 秒，只有点「发送转写」才上传，确认转写后再提问。云端语音使用阿里云百炼配置，语音服务可通过 `READER_SPEECH_BASE_URL` 和 `READER_SPEECH_API_KEY` 单独配置。
+
+Dialect recordings use Alibaba Cloud Qwen ASR for Mandarin, Cantonese, Sichuanese, Minnan and Wu. Each recording is at most 12 seconds and is sent only after selecting transcribe. You can edit the transcript before asking. Cloud speech uses Model Studio configuration and can be configured separately with the speech environment variables.
+
+方言参考采用少量人工核对的释义提示，命中词条时，回答气泡的「查看来源」直接链接到词条。出处由应用提供。转写和朗读分别标注服务来源。/ A small reviewed glossary helps interpret dialect questions. Matched entries link to their sources under each answer. Speech providers are credited separately.
+
+- 语音服务 / Speech services · [阿里云 Qwen ASR](https://help.aliyun.com/zh/model-studio/qwen-asr-api-reference) · [阿里云 Qwen TTS](https://www.alibabacloud.com/help/en/model-studio/qwen-tts-api)
+- 方言词条 / Dictionary entries · [粤典「乜嘢」](https://words.hk/zidin/%E4%B9%9C%E5%98%A2) · [教育部《臺灣台語常用詞辭典》「按怎」](https://sutian.moe.edu.tw/zh-hant/su/5022/) · [Wiktionary「啷個」](https://en.wiktionary.org/wiki/%E5%95%B7%E5%80%8B) · [Wiktionary「啥物事」](https://en.wiktionary.org/wiki/%E5%95%A5%E7%89%A9%E4%BA%8B)
 
 ## 本地运行 / Run locally
 
@@ -74,9 +83,9 @@ docker run --rm -p 127.0.0.1:8091:8091 --env-file ./server/.env mingbai-reader
 
 ## 数据与架构 / Data and architecture
 
-React 保存当前文章、选区和阅读状态。文件在浏览器解码，上限为 256 KiB、20,000 个 Unicode 码点。内置解释标注来源；主动请求模型时提交选区、局部上下文及可选领域。浏览器本地语音可用时才朗读。语音识别由浏览器提供，可能使用浏览器厂商的云端服务；本站不接收音频上传。截图只在用户点击确认后发送一次圈选区域，服务端不保存图片。
+React 保存当前文章、选区和阅读状态。文件在浏览器解码，上限为 256 KiB、20,000 个 Unicode 码点。内置解释标注来源；主动请求模型时提交选区、局部上下文及可选领域。语音唤醒由浏览器处理，可能使用浏览器厂商的云端服务。主动提交的方言录音和云端朗读文本会发给阿里云；本站不存储音频和问答历史。截图只在用户点击确认后发送一次圈选区域，服务端不保存图片。
 
-React holds the article and selection in memory. Local file import supports UTF-8 plain text up to 256 KiB and 20,000 Unicode code points. Explicit model calls send only the selected text, its bounded context and optional domain. Speech recognition is supplied by the browser and may use its vendor's cloud service; this service accepts no audio upload. A screenshot is sent once, only after explicit confirmation, and is not stored.
+React holds the article and selection in memory. Local file import supports UTF-8 plain text up to 256 KiB and 20,000 Unicode code points. Explanation calls send bounded text and, for voice follow-ups, up to four earlier exchanges. Browser wake-up may use the browser vendor's speech service. Explicitly submitted dialect recordings or narration text go to Alibaba Cloud. This app does not store audio or conversation history. A screenshot is sent once, only after explicit confirmation, and is not stored.
 
 FastAPI 分别提供解释、来源、指令和截图接口。解释没有服务端历史；来源模块只缓存公开查询结果。服务不提供用户资料或音频上传端点。 / FastAPI exposes explanation, source, command and screen endpoints. Explanations have no server history. The source adapter caches public lookup results. There is no profile store or audio upload endpoint.
 

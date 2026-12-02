@@ -12,6 +12,7 @@ from discovery import discover
 from sources import cached_search, public_term
 from commands import MAX_COMMAND, resolve
 from media import MAX_IMAGE_BYTES, decode_image, interpret_screen
+from reading_audio import ASR_LANGUAGES, config as speech_config, synthesize, transcribe
 from simplification import MAX_CHARS, simplify
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -35,6 +36,7 @@ load_env_file()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 windows = OrderedDict()
 media_windows = OrderedDict()
+speech_windows = OrderedDict()
 BYTE_LIMIT = 90000
 MEDIA_BYTE_LIMIT = 2900000
 
@@ -92,7 +94,8 @@ async def capabilities():
                   "screen":bool(configured and os.getenv("READER_VISION_MODEL")),
                   "zhihu":zhihu,
                   "transcription":"browser",
-                  "note":"语音识别由浏览器提供，本站不接收音频上传；截图仅在确认后发送一次。",
+                  "cloudSpeech":bool(speech_config()[1]),
+                  "note":"语音唤醒由浏览器处理。云端转写只发送主动提交的短录音；截图仅在确认后发送一次。",
                   "limits":{"command":MAX_COMMAND,"focus":400,"context":1600,
                             "imageBytes":MAX_IMAGE_BYTES,"question":200}})
 
@@ -142,6 +145,28 @@ async def screen_interpret(request:Request):
     return reply({k:v for k,v in result.items() if k!="http"},status)
 
 
+@app.post("/api/v1/reading-speech/{action}")
+async def reading_speech(action:str, request:Request):
+    if action not in ("transcribe","synthesize"):
+        return error("接口不存在。",404)
+    if not allowed(request.client.host if request.client else "local",limit=10,store=speech_windows):
+        return error("语音请求较多，请稍后再试。",429)
+    data, failure = await read_payload(request,560_000 if action=="transcribe" else 5_000)
+    if failure is not None:
+        return failure
+    if action == "transcribe":
+        encoded, language = data.get("audio"), data.get("language")
+        if set(data)!={"audio","language"} or not isinstance(encoded,str) or not isinstance(language,str) or language not in ASR_LANGUAGES:
+            return error("请提供一段录音并选择语种。",400)
+        result = await transcribe(encoded,language)
+    else:
+        text = data.get("text")
+        if set(data)!={"text"} or not isinstance(text,str) or not 1<=len(text.strip())<=600:
+            return error("每次可朗读 1 到 600 字。",400)
+        result = await synthesize(text.strip())
+    return reply({k:v for k,v in result.items() if k!="http"},result.get("http",200))
+
+
 @app.post("/api/{action}")
 async def submit(action:str,request:Request):
     if action not in ("sources","explain","concepts","simplify"):
@@ -172,14 +197,24 @@ async def submit(action:str,request:Request):
     else:
         focus,context,mode,domain = (data.get("focus"),data.get("context"),data.get("mode","plain"),data.get("domain",""))
         question = data.get("question", "")
-        if (set(data)-{"focus","context","mode","domain","question"} or not isinstance(question,str) or len(question)>300
+        history = data.get("history", [])
+        if (set(data)-{"focus","context","mode","domain","question","history"} or not isinstance(question,str) or len(question)>300
                 or not all(isinstance(v,str) for v in (focus,context,mode,domain))
                 or not 1<=len(focus)<=400 or not focus.strip() or len(context)>1600 or focus not in context
                 or mode not in MODES or len(domain)>60 or (mode=="analogy" and not domain.strip())):
             return error("请在原文中选取最多 400 字，并选择有效的解释方式。",400)
+        if (not isinstance(history,list) or len(history)>4 or any(
+            not isinstance(turn,dict) or set(turn)!={"question","answer"}
+            or not isinstance(turn["question"],str) or not 1<=len(turn["question"])<=300
+            or not isinstance(turn["answer"],str) or not 1<=len(turn["answer"])<=550
+            for turn in history
+        )):
+            return error("对话上下文格式不正确。",400)
         payload = {"focus":focus,"context":context,"mode":mode,"domain":domain if mode=="analogy" else ""}
         if question.strip():
             payload["question"] = question.strip()
+            if history:
+                payload["history"] = history
         result = await explain(payload)
     status = result.get("http",200)
     return reply({k:v for k,v in result.items() if k!="http"},status)

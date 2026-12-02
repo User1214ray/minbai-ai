@@ -1,28 +1,46 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {MascotAvatar} from './Mascot.jsx';
+import CloudReadingSpeech, {CloudNarration} from './CloudReadingSpeech.jsx';
+import {loadCapabilities} from './capabilities.js';
 import {explainPassage} from './readerApi.js';
-import {readingVoiceContext, wakeQuestion} from './readingVoice.js';
+import {readingVoiceContext, recentVoiceHistory, wakeQuestion} from './readingVoice.js';
 import {createRecognizer} from './speech.js';
 import {readAloud} from './workspace.js';
+import {speechSources} from './readingVoiceSources.js';
 import './reading-voice.css';
 
 export default function ReadingVoice({text, selection, visibleParagraph, rate, onAudioStart}) {
   const [open,setOpen] = useState(false);
   const [mic,setMic] = useState('off');
   const [available,setAvailable] = useState(false);
+  const [cloud,setCloud] = useState(false);
   const [input,setInput] = useState('');
+  const [transcribed,setTranscribed] = useState(false);
   const [message,setMessage] = useState('');
-  const [answer,setAnswer] = useState('');
+  const [turns,setTurns] = useState([]);
+  const [audioNote,setAudioNote] = useState('');
   const [busy,setBusy] = useState(false);
   const [speaking,setSpeaking] = useState(false);
   const engine = useRef(null);
   const actions = useRef(null);
   const settings = useRef(null);
+  const log = useRef(null);
+  const followLog = useRef(true);
+  useLayoutEffect(()=>{
+    if (open && log.current && followLog.current) log.current.scrollTop = log.current.scrollHeight;
+  },[open,turns,busy,message,audioNote]);
+  useEffect(()=>{
+    if (!open) return;
+    let visible = true;
+    loadCapabilities().then(result=>{if (visible) setCloud(result?.cloudSpeech === true);});
+    return ()=>{visible=false;};
+  },[open]);
   settings.current = {text,selection,visibleParagraph,rate,onAudioStart};
 
   useEffect(() => {
     let enabled = false, active = false, disposed = false;
     let started = 0, followupUntil = 0, timer, request, speaker, pendingSpeech, lastQuestion;
+    let conversation = [];
     function stop() {
       enabled = false;
       followupUntil = 0;
@@ -46,19 +64,20 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       setMic('starting');
       engine.current.start();
     }
-    function play(value) {
+    function play(value, automatic = false) {
       clearTimeout(timer);
       if (active) {
-        pendingSpeech = value;
+        pendingSpeech = {value,automatic};
         engine.current.abort();
         return;
       }
       settings.current.onAudioStart?.();
+      setAudioNote('');
       speaker?.stop();
       const result = readAloud(value,{rate:settings.current.rate,onEnd:note=>{
         speaker = undefined;
         setSpeaking(false);
-        if (note) setMessage(note);
+        if (note) setAudioNote(note);
         resume();
       }});
       if (result.status === 'ok') {
@@ -66,25 +85,26 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
         setSpeaking(true);
       } else {
         speaker = undefined;
-        setMessage(result.message);
+        if (!automatic) setAudioNote('设备语音暂不可用，仍可阅读气泡。');
         resume();
       }
     }
-    async function ask(value, aloud, simpler = false) {
+    async function ask(value, aloud, simpler = false, inputSource) {
       followupUntil = 0;
       const current = settings.current;
       const selectedText = window.getSelection()?.toString().trim();
       const payload = simpler ? lastQuestion : readingVoiceContext(value,{
         text:current.text, paragraph:current.visibleParagraph(),
         selection:selectedText === current.selection?.focus ? current.selection : null,
+        previous:lastQuestion,
       });
+      followLog.current = true;
       setOpen(true);
-      setAnswer('');
+      setAudioNote('');
       if (!payload) {
         setMessage('你想问哪个词或哪句话？可以告诉我词名，或选中原文再问。');
         return;
       }
-      lastQuestion = payload;
       request?.abort();
       const controller = new AbortController();
       request = controller;
@@ -96,16 +116,20 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       setSpeaking(false);
       setBusy(true);
       setMessage('我看看这段是怎么讲的。');
-      const result = await explainPassage({...payload,mode:simpler ? 'simpler' : payload.mode},
+      const result = await explainPassage({...payload,question:simpler ? '请把上一条回答再解释简单一点' : payload.question,
+        mode:simpler ? 'simpler' : payload.mode,history:recentVoiceHistory(conversation)},
         {signal:controller.signal});
       if (disposed || controller.signal.aborted) return;
       request = undefined;
       setBusy(false);
       if (result.status !== 'ok') {setMessage(result.message);resume();return;}
       const valueToRead = [result.plain,result.contextual].filter(Boolean).join('\n');
-      setAnswer(valueToRead);
+      lastQuestion = payload;
+      conversation = [...conversation,{question:simpler ? '再简单一点' : value,answer:valueToRead,
+        sources:result.dialectSources || [],inputSource}];
+      setTurns(conversation);
       setMessage('');
-      if (aloud) play(valueToRead);
+      if (aloud) play(valueToRead,true);
       else resume();
     }
     engine.current = createRecognizer({
@@ -136,7 +160,7 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
         if (pendingSpeech) {
           const next = pendingSpeech;
           pendingSpeech = undefined;
-          play(next);
+          play(next.value,next.automatic);
         } else if (enabled && !request && !speaker && Date.now()-started < 300) {
           stop();
           setOpen(true);
@@ -180,7 +204,8 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
     const question = input.trim();
     if (!question || busy) return;
     setInput('');
-    void actions.current?.ask(question,false);
+    setTranscribed(false);
+    void actions.current?.ask(question,false,false,transcribed ? speechSources.asr : undefined);
   }
 
   return <aside className="reading-voice" aria-label="刘看山阅读助手">
@@ -193,17 +218,42 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       <p className="reading-voice-hint">{!available ? '此浏览器可用文字提问。' : mic === 'off'
         ? '开启后，浏览器会监听唤醒词。离开页面时自动停止。'
         : mic === 'starting' ? '正在开启麦克风…' : '说「明白 AI，给我解释一下……」'}</p>
-      {(message || answer) && <div className="reading-voice-bubble" role="status">
-        {message && <p>{message}</p>}{answer && <p>{answer}</p>}
+      {(turns.length > 0 || message) && <div className="reading-voice-log" ref={log}
+        role="log" aria-label="本篇问答记录" tabIndex={0}
+        onScroll={event=>{const el=event.currentTarget;
+          followLog.current=el.scrollHeight-el.scrollTop-el.clientHeight<28;}}>
+        {turns.map((turn,index)=><div className="reading-voice-turn" key={index}>
+          <p className="reading-voice-question">{turn.question}</p>
+          <div className="reading-voice-bubble">
+            <p>{turn.answer}</p>
+            {(turn.sources.length > 0 || turn.inputSource) && <details className="reading-voice-sources">
+              <summary>查看来源</summary>
+              <p>答复由 AI 结合文章生成。</p>
+              {turn.inputSource && <p>语音转写 <a href={turn.inputSource.url} target="_blank" rel="noreferrer">{turn.inputSource.publisher}</a></p>}
+              {turn.sources.map(source=><p key={source.url}>
+                方言参考 <a href={source.url} target="_blank" rel="noreferrer">{source.variety}「{source.term}」 · {source.publisher}</a>
+              </p>)}
+            </details>}
+          </div>
+        </div>)}
+        {message && <p className="reading-voice-hint" role="status">{message}</p>}
       </div>}
-      {answer && <div className="reading-voice-actions">
+      {turns.length > 0 && <div className="reading-voice-actions">
         <button type="button" onClick={()=>speaking
-          ? actions.current?.stopSpeech() : actions.current?.play(answer)}>{speaking ? '停止朗读' : '朗读回答'}</button>
+          ? actions.current?.stopSpeech() : actions.current?.play(turns.at(-1).answer)}>{speaking ? '停止朗读' : '朗读回答'}</button>
         <button type="button" onClick={()=>actions.current?.simpler()}>再简单一点</button>
       </div>}
+      {audioNote && <p className="reading-voice-hint" role="status">{audioNote}</p>}
+      {cloud && !busy && turns.length > 0 && <CloudNarration key={turns.length} answer={turns.at(-1).answer}
+        onStart={()=>{actions.current?.stop();onAudioStart?.();}}/>}
+      {cloud && !busy && <CloudReadingSpeech onTranscript={value=>{
+        setInput(wakeQuestion(value) ?? value);
+        setTranscribed(true);
+      }}
+        onStart={()=>{actions.current?.stop();onAudioStart?.();}}/>}
       <form onSubmit={submit}>
         <input aria-label="向明白 AI 提问" placeholder="也可以打字提问" maxLength={300}
-          value={input} onChange={event=>setInput(event.target.value)}/>
+          value={input} onChange={event=>{setInput(event.target.value);if (!event.target.value.trim()) setTranscribed(false);}}/>
         <button disabled={busy || !input.trim()}>提问</button>
       </form>
     </section>}

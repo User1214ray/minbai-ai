@@ -38,6 +38,52 @@ def test_reading_voice_question_is_forwarded_and_bounded(monkeypatch):
     assert client.post("/api/explain", json={**payload,"question":"what is a cache?"}).status_code == 200
     assert seen == [{**payload,"domain":"","question":"what is a cache?"}]
     assert client.post("/api/explain", json={**payload,"question":"x"*301}).status_code == 400
+    prior = [{"question":"why?","answer":"because"}]
+    assert client.post("/api/explain", json={**payload,"question":"why again?","history":prior}).status_code == 200
+    assert seen[-1]["history"] == prior
+    assert client.post("/api/explain", json={**payload,"history":prior*5}).status_code == 400
+
+
+def test_reading_speech_validates_input_and_normalizes_provider_audio(monkeypatch):
+    import base64
+    calls = []
+
+    async def provider(path, payload):
+        calls.append(payload)
+        if path.endswith("completions"):
+            return {"choices":[{"message":{"content":"你好"}}]}
+        return {"output":{"audio":{"url":"http://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/audio.wav"}}}
+
+    monkeypatch.setattr("reading_audio.provider",provider)
+    client = TestClient(app)
+    path = "/api/v1/reading-speech/"
+    assert client.post(path+"transcribe",json={"audio":"bad","language":"zh"}).status_code == 400
+    assert not calls
+    audio = base64.b64encode(b"RIFF0000WAVE"+bytes(44)).decode()
+    assert client.post(path+"transcribe",json={"audio":audio,"language":"yue"}).json()["transcript"] == "你好"
+    assert calls[-1]["asr_options"]["language"] == "yue"
+    assert client.post(path+"synthesize",json={"text":"你好"}).json()["url"].startswith("https://")
+
+
+def test_dialect_sources_are_from_reviewed_entries_not_model_output(monkeypatch):
+    import explanations
+    seen = []
+
+    async def chat(system, data):
+        seen.append(data)
+        return {"plain":"解释","contextual":"上下文","example":"例子",
+                "dialectSources":[{"url":"https://example.invalid/"}]}
+
+    monkeypatch.setattr(explanations,"chat",chat)
+    client = TestClient(app)
+    payload = {"focus":"利息","context":"本金用于计算利息。","mode":"brief"}
+    tagged = client.post("/api/explain",json={**payload,"question":"利息係乜嘢？"}).json()
+    assert seen[-1]["dialect_hints"][0]["gloss"] == "什么"
+    assert tagged["dialectSources"][0]["publisher"] == "粤典"
+    assert tagged["dialectSources"][0]["url"].startswith("https://words.hk/zidin/")
+    untagged = client.post("/api/explain",json={**payload,"question":"利息是什么？"}).json()
+    assert "dialectSources" not in untagged
+    assert "dialect_hints" not in seen[-1]
 
 
 def test_source_grounding():

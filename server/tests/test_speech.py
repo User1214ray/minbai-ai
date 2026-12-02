@@ -204,6 +204,66 @@ def test_manual_dialect_choice_wins_and_skips_the_audio_model(monkeypatch):
     assert client.post(path, json={"audio": AUDIO, "language": "beijing"}).status_code == 400
 
 
+def test_direct_question_sends_wav_and_never_reuses_a_dialect(monkeypatch):
+    transcription_calls = asr(monkeypatch)
+    payloads = []
+    answers = iter([
+        {"question": "利息是什么意思？", "dialect": "yue", "clear": True},
+        {"question": "那本金呢？", "dialect": "yue", "clear": True},
+        {"question": "本金是什么？", "dialect": "hakka", "clear": False},
+    ])
+
+    async def fake(path, payload, **options):
+        payloads.append(payload)
+        return {"text": json.dumps(next(answers), ensure_ascii=False)}
+
+    monkeypatch.setattr(speech_dialect_id, "speech_stream", fake)
+    path = "/api/v1/reading-speech/understand"
+    first = client.post(path, json={"audio": AUDIO, "language": "yue"})
+    assert first.status_code == 200
+    assert first.json()["transcript"] == "利息是什么意思？"
+    assert first.json()["dialect"] == "yue" and not first.json()["requiresReview"]
+    second = client.post(path, json={"audio": AUDIO, "language": "hakka-shaoguan"}).json()
+    assert second["requiresReview"] and second["dialect"] == "unknown"
+    assert second["textOnly"] and "韶关" in second["note"]
+    third = client.post(path, json={"audio": AUDIO, "language": "auto"}).json()
+    assert third["requiresReview"] and third["textOnly"] and third["detectedDialect"] == "hakka"
+    assert payloads[0]["messages"][0]["content"][0]["input_audio"]["data"] == "data:audio/wav;base64," + AUDIO
+    assert "韶关" in payloads[1]["messages"][0]["content"][1]["text"]
+    assert "韶关" not in payloads[2]["messages"][0]["content"][1]["text"]
+    assert client.post(path, json={"audio": FAKE, "language": "auto"}).status_code == 400
+    assert client.post(path, json={"audio": AUDIO, "language": "beijing"}).status_code == 400
+    assert len(payloads) == 3
+    assert not transcription_calls
+
+
+@pytest.mark.parametrize("language, detected, clear, dialect, review", [
+    ("auto", "mandarin", True, "unknown", True),
+    ("mandarin", "mandarin", True, "mandarin", False),
+    ("auto", "yue", True, "unknown", True),
+    ("yue", "yue", False, "unknown", True),
+    ("yue", "mandarin", True, "unknown", True),
+    ("auto", "unsupported", True, "unknown", True),
+])
+def test_direct_question_requires_review_without_a_reliable_match(monkeypatch, language, detected, clear, dialect, review):
+    answer = {"question": "利息是什么意思？", "dialect": detected, "clear": clear}
+    dialect_model(monkeypatch, "```json\n" + json.dumps(answer) + "\n```")
+    result = client.post("/api/v1/reading-speech/understand", json={"audio": AUDIO, "language": language}).json()
+    assert result["dialect"] == dialect and result["requiresReview"] is review
+
+
+@pytest.mark.parametrize("provider, http", [
+    ({"text": "not-json"}, 502),
+    ({"text": '{"question":"","dialect":"unknown","clear":false}'}, 422),
+    ({"text": '{"question":"Test","dialect":"mandarin","clear":"true"}'}, 502),
+    (speech_transport.failure("timeout"), 504),
+])
+def test_direct_question_returns_actionable_errors(monkeypatch, provider, http):
+    dialect_model(monkeypatch, provider)
+    result = client.post("/api/v1/reading-speech/understand", json={"audio": AUDIO, "language": "auto"})
+    assert result.status_code == http and result.json()["message"]
+
+
 def test_automatic_detection_uses_tag_then_audio_then_words_then_abstains(monkeypatch):
     path = "/api/v1/reading-speech/transcribe"
     payload = {"audio": AUDIO, "language": "auto"}

@@ -114,7 +114,7 @@ export function CloudNarration({speech, dialect='mandarin', text, auto=false, on
 }
 
 /**
- * 方言录音：只在用户点「发送转写」后上传。转写和方言都在提问前可改。
+ * Audio stays local until the reader chooses a submission action.
  */
 export default function CloudReadingSpeech({speech, onTranscript, onStart, controlRef}) {
   const [language,setLanguage] = useState('auto');
@@ -126,6 +126,9 @@ export default function CloudReadingSpeech({speech, onTranscript, onStart, contr
   const pending = useRef(null);
   const available = recorderAvailable();
   const options = recordingOptions(speech);
+  const directOptions = speech.directQuestion ? speech.directOnlyLanguages || [] : [];
+  const directOnly = directOptions.some(option=>option.id===language);
+  const sending = phase === 'sending' || phase === 'understanding';
   useEffect(()=>{
     controlRef.current = reset;
     return ()=>{controlRef.current = null;reset();};
@@ -155,43 +158,47 @@ export default function CloudReadingSpeech({speech, onTranscript, onStart, contr
       setPhase('ready');
     },message=>{recording.current = null;setNotice(message);setPhase('idle');},{onPath:setPath});
   }
-  async function send() {
+  async function send(direct) {
+    if (pending.current || !audio.current) return;
     const request = new AbortController();
     pending.current = request;
-    setPhase('sending');
+    setPhase(direct ? 'understanding' : 'sending');
     setNotice('');
-    const result = await postJSON('/api/v1/reading-speech/transcribe',
+    const result = await postJSON(direct ? '/api/v1/reading-speech/understand' : '/api/v1/reading-speech/transcribe',
       {audio:audio.current,language},{signal:request.signal,timeout:65000});
     if (request.signal.aborted) return;
     pending.current = null;
     if (result.status === 'ok') {
       audio.current = '';
       setPhase('idle');
-      onTranscript({...result,selected:language !== 'auto'});
-      setNotice('转写已填入输入框。确认识别文字和回复语音后再提问。');
+      setLanguage('auto');
+      if (!direct) setNotice('转写已填入输入框。确认识别文字和回复语音后再提问。');
+      onTranscript({...result,direct,selected:language !== 'auto'});
     } else {
       setPhase('ready');
-      setNotice(result.message || '转写失败，可以再试一次或直接打字。');
+      setNotice(result.message || '没有听清，可以再试一次或直接打字。');
     }
   }
-  const editing = phase === 'ready';
   return <details className="reading-voice-cloud">
     <summary>方言录音</summary>
     {!available
       ? <p className="reading-voice-hint">此浏览器没有可用的录音功能，可以直接打字提问。</p>
       : <>
-        <p className="reading-voice-hint">录音最长 12 秒。点「发送转写」后，{providerSource(speech, 'asr')?.publisher.split(' · ')[0] || '云端'}才会收到这段录音并判断方言。提交问题前可以修改转写和语音选项。</p>
+        <p className="reading-voice-hint">录音最长 12 秒。点发送按钮后，{providerSource(speech, 'asr')?.publisher.split(' · ')[0] || '云端'}才会收到录音。{speech.directQuestion ? '可以把原声交给模型直接理解，不确定时先核对问题。' : '可以在提问前修改转写和语音选项。'}</p>
         <p className="reading-voice-hint">转写服务 <ProviderLink source={providerSource(speech, 'asr')}/></p>
         <div className="reading-voice-actions">
-          <select aria-label="录音语种" value={language} disabled={phase==='sending' || phase==='recording' || phase==='starting'}
+          <select aria-label="录音语种" value={language} disabled={sending || phase==='recording' || phase==='starting'}
             onChange={event=>setLanguage(event.target.value)}>
             {options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
+            {directOptions.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
           {(phase==='idle' || phase==='starting') && <button type="button" onClick={start} disabled={phase==='starting'}>开始方言录音</button>}
           {phase==='starting' && <span role="status">正在开启麦克风…</span>}
           {phase==='recording' && <button type="button" onClick={()=>recording.current?.(true)}>完成录音</button>}
-          {phase==='ready' && <button type="button" onClick={send}>发送转写</button>}
+          {phase==='ready' && speech.directQuestion && <button type="button" onClick={()=>send(true)}>发送录音并提问</button>}
+          {phase==='ready' && !directOnly && <button type="button" onClick={()=>send(false)}>发送转写</button>}
           {phase==='sending' && <span role="status">正在转写并判断方言…</span>}
+          {phase==='understanding' && <span role="status">正在听录音、理解问题…</span>}
           {phase!=='idle' && <button type="button" className="subtle" onClick={()=>{reset();setNotice('已取消录音。');}}>取消录音</button>}
         </div>
         <p role="status" className="reading-voice-hint">{phase==='recording' ? '正在录音，最多 12 秒，说完点「完成录音」。' : ''}</p>

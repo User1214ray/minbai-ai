@@ -209,6 +209,8 @@ try {
   await page.getByText('我看看这段是怎么讲的。').waitFor();
   await page.getByRole('button',{name:'收起助手'}).click();
   assert.equal(requests.explain.length,before+1);
+  assert.equal(requests.explain[before].voiceDialect,undefined,'a typed follow-up does not inherit the preceding recording dialect');
+  assert.equal(requests.explain[before].history.length,3,'clearing the reply dialect preserves conversational history');
   await page.evaluate(()=>new Promise(done=>setTimeout(done,50)));
   release();
   await page.evaluate(()=>new Promise(done=>setTimeout(done,300)));
@@ -334,7 +336,69 @@ try {
     assert.deepEqual(blocked.errors,[]);
     await blocked.context.close();
   }
-  console.log('Reading assistant: wake word, confirmation, history, cloud narration, dialect recording, manual override, cancellation, article change, synthesis failure, offline, text-only, keyboard and blocked autoplay passed.');
+
+  // The current audio is submitted independently. An unsupported accent requires review and stays text-only.
+  const direct = await setup(browser,{recognition:false,microphone:true,explain:(route,requests)=>{
+    const answer = [
+      {plain:'缓存是临时保存的数据。',voiceDialect:'yue',spoken:'快取係暫時儲存嘅資料。'},
+      {plain:'缓存可以加快下一次访问。'},
+      {plain:'这里在说明缓存的用途。'},
+    ][requests.explain.length-1];
+    return route.fulfill({json:{status:'ok',...answer}});
+  }});
+  const dp = direct.page;
+  const recordings = [];
+  await dp.route('**/api/v1/reading-speech/understand',route=>{
+    recordings.push(route.request().postDataJSON());
+    return route.fulfill({json:recordings.length === 1 ? {
+      status:'ok',transcript:'缓存是什么意思',dialect:'yue',dialectMethod:'audio',requiresReview:false,textOnly:false,
+    } : {
+      status:'ok',transcript:recordings.length === 2 ? '缓存有什么用' : '这个是什么意思',
+      dialect:'unknown',dialectMethod:'audio',requiresReview:true,textOnly:true,
+      note:'韶关客家话理解仍在试用。请先核对问题，目前默认文字回答。',
+    }});
+  });
+  await dp.getByRole('button',{name:'问明白 AI'}).click();
+  async function recordQuestion(language, count) {
+    const details = dp.locator('details').filter({has:dp.getByText('方言录音',{exact:true})});
+    const start = details.getByRole('button',{name:'开始方言录音'});
+    if (!await start.isVisible()) await details.getByText('方言录音',{exact:true}).click();
+    await details.getByLabel('录音语种').selectOption(language);
+    await start.click();
+    await details.getByRole('button',{name:'完成录音'}).waitFor();
+    await dp.evaluate(()=>window.feedRecording());
+    await details.getByRole('button',{name:'完成录音'}).click();
+    assert.equal(recordings.length,count,'no audio is sent before explicit submission');
+    await details.getByRole('button',{name:'发送录音并提问'}).click();
+  }
+  const firstSpeech = dp.waitForResponse(response=>response.url().endsWith('/api/v1/reading-speech/synthesize'));
+  await recordQuestion('yue',0);
+  await dp.getByText('缓存是临时保存的数据。',{exact:true}).waitFor();
+  assert.equal(direct.requests.explain[0].voiceDialect,'yue');
+  await firstSpeech;
+  await recordQuestion('hakka-shaoguan',1);
+  await dp.getByRole('button',{name:'确认提问'}).waitFor();
+  assert.equal(await dp.getByLabel('回复语音').inputValue(),'unknown');
+  assert.ok(await dp.getByText(/韶关客家话理解仍在试用/).isVisible());
+  assert.equal(direct.requests.explain.length,1,'unconfirmed audio does not generate an answer');
+  await dp.getByRole('button',{name:'确认提问'}).click();
+  await dp.getByText('缓存可以加快下一次访问。',{exact:true}).waitFor();
+  assert.equal(direct.requests.explain[1].history.length,1);
+  assert.equal(direct.requests.explain[1].voiceDialect,undefined);
+  assert.equal(await dp.evaluate(()=>window.spoken),undefined,'unsupported voice does not autoplay in Mandarin');
+  assert.deepEqual(direct.requests.synthesize.map(item=>item.dialect),['yue']);
+  await recordQuestion('hakka-shaoguan',2);
+  await dp.getByRole('button',{name:'确认提问'}).click();
+  await dp.getByText('不用画笔，选择段落',{exact:true}).click();
+  await dp.getByRole('button',{name:'解释所选段落'}).click();
+  await dp.getByText('这里在说明缓存的用途。',{exact:true}).waitFor();
+  assert.equal(await dp.evaluate(()=>window.spoken),undefined,'text-only also applies to the screen marker path');
+  assert.deepEqual(recordings.map(item=>item.language),['yue','hakka-shaoguan','hakka-shaoguan']);
+  assert.ok(recordings.every(item=>Buffer.from(item.audio,'base64').toString('ascii',0,4)==='RIFF'));
+  assert.equal(direct.requests.transcribe.length,0);
+  assert.deepEqual(direct.errors,[]);
+  await direct.context.close();
+  console.log('Reading assistant: wake word, confirmation, history, narration, cancellation, accessibility and per-turn direct audio questions passed.');
 } finally {
   await browser.close();
 }

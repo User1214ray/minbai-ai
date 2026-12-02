@@ -33,6 +33,9 @@ export function recordingOptions(speech) {
     const status = dialectById(speech, id)?.capabilities?.asr?.status;
     options.push({value:id, label:status === 'pending' ? `${dialectName(speech, id)}（待验证）` : dialectName(speech, id)});
   }
+  if (speech?.directQuestion && speech.selectable?.includes('mandarin')) {
+    options.push({value:'mandarin', label:dialectName(speech,'mandarin')});
+  }
   return options;
 }
 

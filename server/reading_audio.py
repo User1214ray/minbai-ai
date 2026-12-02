@@ -10,7 +10,7 @@ import binascii
 from dialect_registry import REGISTRY
 from dialect_lexicon import LEXICON, VOICE_LABELS
 from speech_asr import AUTO, data_uri, transcribe as asr_transcribe
-from speech_dialect_id import identify as identify_audio
+from speech_dialect_id import SHAOGUAN, identify as identify_audio, understand_question
 from speech_tts import MAX_CHARS as TTS_MAX_CHARS, synthesize as tts_synthesize
 from speech_transport import config
 from wav_check import MAX_AUDIO_BYTES, MAX_SECONDS, validate_wav
@@ -22,6 +22,7 @@ SELECTABLE = tuple(dialect["id"] for dialect in REGISTRY.dialects
 SPEAKABLE = tuple(dialect["id"] for dialect in REGISTRY.dialects
                   if dialect["capabilities"]["tts"]["status"] in ("verified", "prototype", "pending"))
 DIALECT_HINT = {"yue": "yue"}
+DIRECT_LANGUAGES = ASR_LANGUAGES | {SHAOGUAN}
 
 
 def decode_audio(encoded):
@@ -72,12 +73,35 @@ async def transcribe(encoded, language=AUTO, *, asr=None, identifier=None):
     if result.get("status") == "error":
         return result
     text = result["text"][:300]
-    dialect, method, note = await decide_dialect(text, audio_uri, result["languageTags"], language)
+    dialect, method, note = await decide_dialect(text, audio_uri, result["languageTags"], language, identifier)
     reply = {"status": "ok", "transcript": text, "dialect": dialect, "dialectMethod": method,
              "asrLanguageTags": result["languageTags"]}
     if note:
         reply["note"] = note
     return reply
+
+
+async def understand(encoded, language):
+    raw = decode_audio(encoded)
+    if isinstance(raw, dict):
+        return raw
+    selected = "mandarin" if language == "zh" else language
+    result = await understand_question(data_uri(raw), selected)
+    if result["status"] != "ok":
+        return result
+    detected = result["dialect"]
+    is_hakka = selected == SHAOGUAN or detected == "hakka"
+    matches_choice = selected in SPEAKABLE and detected == selected
+    confirmed = result["clear"] and matches_choice
+    note = ""
+    if is_hakka:
+        note = ("韶关客家话理解仍在试用。请先核对问题，目前默认文字回答。"
+                if selected == SHAOGUAN else "可能是客家话。请先核对问题，目前默认文字回答。")
+    elif not confirmed:
+        note = "请确认听到的问题和回复语音。"
+    return {"status": "ok", "transcript": result["question"], "dialect": detected if confirmed else "unknown",
+            "detectedDialect": detected, "dialectMethod": "audio", "requiresReview": not confirmed,
+            "textOnly": not confirmed, "note": note}
 
 
 async def synthesize(text, dialect="mandarin", *, requester=tts_synthesize):
@@ -94,5 +118,7 @@ def capabilities(configured=None):
     ready = bool(config()[1]) if configured is None else configured
     return {"available": ready, "maxSeconds": MAX_SECONDS, "sampleRate": 16000, "maxTextChars": TTS_MAX_CHARS,
             "selectable": list(SELECTABLE), "speakable": list(SPEAKABLE),
+            "directQuestion": ready,
+            "directOnlyLanguages": [{"id": SHAOGUAN, "label": "韶关客家话（试用）"}],
             "lexicon": {"status": LEXICON.status, "version": LEXICON.version, "entries": len(LEXICON.entries)},
             "problem": LEXICON.problem if LEXICON.status == "previous" else "", **REGISTRY.public()}

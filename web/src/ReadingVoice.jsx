@@ -126,7 +126,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
       const article = current.text;
       const screenQuestion = wakeQuestion(value) ?? value;
       if (!paragraph && !simpler && needsScreenTarget(screenQuestion)) {
-        markScreen(screenQuestion,aloud);
+        markScreen(screenQuestion,aloud && !extra.textOnly);
         return;
       }
       const selectedText = window.getSelection()?.toString().trim();
@@ -152,6 +152,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
       speaker = undefined;
       recorderReset.current?.();
       releaseCloud();
+      setNarration(null);
       setSpeaking(false);
       setBusy(true);
       setMessage('我看看这段是怎么讲的。');
@@ -179,14 +180,14 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         dialect,spoken:result.spoken,spokenCheck:result.spokenCheck,sources:result.dialectSources || [],
         inputSource:extra.inputSource,dialectSource:extra.dialectSource,inputMethod:extra.inputMethod});
       setMessage('');
-      const wantsAudio = Boolean(aloud || extra.inputSource);
+      const wantsAudio = !extra.textOnly && Boolean(aloud || extra.inputSource);
       if (dialect !== 'mandarin' && result.spoken) {
         setNarration({dialect,text:result.spoken,auto:wantsAudio,serial:conversation.length});
         resume();
       } else if (dialect !== 'mandarin') {
         if (wantsAudio) setAudioNote('没有生成可靠的'+dialectName(speechRef.current,dialect)+'口语稿，回答仍可在上方阅读，或选择普通话朗读。');
         resume();
-      } else if (aloud) play(valueToRead,true);
+      } else if (aloud && wantsAudio) play(valueToRead,true);
       else resume();
     }
     function append(turn) {
@@ -244,6 +245,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
     setAvailable(Boolean(engine.current));
     function markScreen(question,aloud) {
       stop();
+      setNarration(null);
       setMessage('');
       setOpen(false);
       setScreen({question,aloud,paragraph:settings.current.visibleParagraph()});
@@ -322,19 +324,42 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
     actions.current?.resetConversation();
   },[text]);
 
+  function audioSource(result) {
+    return providerSource(speech,result.direct ? 'dialectId' : 'asr');
+  }
+  function receiveRecording(result) {
+    const question = wakeQuestion(result.transcript) ?? result.transcript;
+    const voiceDialect = voiceOptions.some(option=>option.value===result.dialect) ? result.dialect : UNKNOWN;
+    if (result.direct && result.requiresReview === false && question) {
+      setInput('');
+      setTranscribed(null);
+      setReplyDialect(UNKNOWN);
+      void actions.current?.ask(question,true,false,undefined,{
+        voiceDialect,inputSource:audioSource(result),inputMethod:'audio',
+      });
+      return;
+    }
+    actions.current?.reviewTranscript();
+    setInput(question);
+    setTranscribed(result);
+    setReplyDialect(voiceDialect);
+  }
   function submit(event) {
     event.preventDefault();
     const question = input.trim();
     if (!question || busy) return;
-    const extra = transcribed ? {
-      inputSource:providerSource(speech,'asr'),
+    const extra = review && transcribed ? {
+      inputSource:audioSource(transcribed),
       inputMethod:transcribed.dialectMethod,
-      dialectSource:transcribed.dialectMethod === 'audio' && replyDialect === transcribed.dialect
+      textOnly:transcribed.textOnly && replyDialect === UNKNOWN,
+      dialectSource:!transcribed.direct && transcribed.dialectMethod === 'audio' && replyDialect === transcribed.dialect
         ? providerSource(speech,'dialectId') : undefined,
     } : {};
+    const voiceDialect = review && replyDialect !== UNKNOWN ? replyDialect : undefined;
     setInput('');
     setTranscribed(null);
-    actions.current?.submit(question,{...extra,voiceDialect:replyDialect === UNKNOWN ? undefined : replyDialect});
+    setReplyDialect(UNKNOWN);
+    actions.current?.submit(question,{...extra,voiceDialect});
   }
   function dismiss() {
     actions.current?.stop();
@@ -385,7 +410,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
               <summary>查看来源</summary>
               <p>答复由 AI 结合文章生成。</p>
               {turn.spoken && <p>语音方言 {dialectName(speech,turn.dialect)}，文字为普通话。</p>}
-              {turn.inputSource && <p>语音转写 <a href={turn.inputSource.url} target="_blank" rel="noreferrer">{turn.inputSource.publisher}</a></p>}
+              {turn.inputSource && <p>录音识别 <a href={turn.inputSource.url} target="_blank" rel="noreferrer">{turn.inputSource.publisher}</a></p>}
               {turn.dialectSource && <p>方言判断 <a href={turn.dialectSource.url} target="_blank" rel="noreferrer">{turn.dialectSource.publisher}</a></p>}
               {turn.inputMethod === 'lexicon' && <p>方言按用词推测，可手动纠正。</p>}
               {turn.sources.map(source=><p key={source.url}>
@@ -413,20 +438,15 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         dialect={narration.dialect} text={narration.text} auto={narration.auto}
         controlRef={cloudStop} onStart={()=>actions.current?.cloudStarting()} onEnd={()=>{}}/>}
       {cloud && !busy && <CloudReadingSpeech speech={speech} controlRef={recorderReset}
-        onTranscript={result=>{
-          actions.current?.reviewTranscript();
-          setInput(wakeQuestion(result.transcript) ?? result.transcript);
-          setTranscribed(result);
-          setReplyDialect(voiceOptions.some(option=>option.value===result.dialect) ? result.dialect : UNKNOWN);
-        }}
+        onTranscript={receiveRecording}
         onStart={()=>{actions.current?.stop();onAudioStart?.();}}/>}
       {review && <div className="reading-voice-cloud">
         <label>回复语音 <select aria-label="回复语音" value={replyDialect} onChange={event=>setReplyDialect(event.target.value)}>
-          {voiceOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
+          {voiceOptions.map(option=><option key={option.value} value={option.value}>
+            {transcribed?.textOnly && option.value === UNKNOWN ? '只看文字（可选择朗读语音）' : option.label}
+          </option>)}
         </select></label>
-        <p className="reading-voice-hint">{transcribed ? methodNote(transcribed.dialectMethod) ||
-          (transcribed.dialectMethod === 'selected' ? '按你选择的方言转写。' : '') ||
-          (transcribed.dialectMethod === 'unknown' ? (transcribed.note || '没能确定是哪种话，可以手动选择。') : '')
+        <p className="reading-voice-hint">{transcribed ? transcribed.note || methodNote(transcribed.dialectMethod)
           : '浏览器唤醒只提供文字，不判断口音。要用方言回答，请在上方选择，或使用方言录音。'}</p>
       </div>}
       <form onSubmit={submit}>

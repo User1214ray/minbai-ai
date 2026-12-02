@@ -13,7 +13,8 @@ from sources import cached_search, public_term
 from commands import MAX_COMMAND, resolve
 from media import MAX_IMAGE_BYTES, decode_image, interpret_screen
 from dialect_registry import REGISTRY
-from reading_audio import ASR_LANGUAGES, SPEAKABLE, capabilities as speech_capabilities, synthesize, transcribe
+from reading_audio import (ASR_LANGUAGES, DIRECT_LANGUAGES, SPEAKABLE, capabilities as speech_capabilities,
+                           synthesize, transcribe, understand)
 from simplification import MAX_CHARS, simplify
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -99,7 +100,7 @@ async def capabilities():
                   "transcription":"browser",
                   "cloudSpeech":speech["available"],
                   "speech":speech,
-                  "note":"语音唤醒由浏览器处理，只返回文字。云端转写只在你点「发送转写」后发送这段录音；云端朗读只发送要朗读的回答；截图仅在确认后发送一次。",
+                  "note":"语音唤醒由浏览器处理，只返回文字。点「发送转写」或「发送录音并提问」才会发送录音；云端朗读只发送要朗读的回答；截图仅在确认后发送一次。",
                   "limits":{"command":MAX_COMMAND,"focus":400,"context":1600,
                             "imageBytes":MAX_IMAGE_BYTES,"question":200,
                             "speechSeconds":speech["maxSeconds"],"speechText":speech["maxTextChars"]}})
@@ -152,18 +153,19 @@ async def screen_interpret(request:Request):
 
 @app.post("/api/v1/reading-speech/{action}")
 async def reading_speech(action:str, request:Request):
-    if action not in ("transcribe","synthesize"):
+    if action not in ("transcribe","understand","synthesize"):
         return error("接口不存在。",404)
     if not allowed(request.client.host if request.client else "local",limit=10,store=speech_windows):
         return error("语音请求较多，请稍后再试。",429)
-    data, failure = await read_payload(request,SPEECH_BYTE_LIMIT if action=="transcribe" else 5_000)
+    data, failure = await read_payload(request,5_000 if action=="synthesize" else SPEECH_BYTE_LIMIT)
     if failure is not None:
         return failure
-    if action == "transcribe":
+    if action != "synthesize":
         encoded, language = data.get("audio"), data.get("language")
-        if set(data)!={"audio","language"} or not isinstance(encoded,str) or not isinstance(language,str) or language not in ASR_LANGUAGES:
+        accepted = DIRECT_LANGUAGES if action == "understand" else ASR_LANGUAGES
+        if set(data)!={"audio","language"} or not isinstance(encoded,str) or not isinstance(language,str) or language not in accepted:
             return error("请提供一段录音并选择语种。",400)
-        result = await transcribe(encoded,language)
+        result = await (understand if action == "understand" else transcribe)(encoded,language)
     else:
         text = data.get("text")
         dialect = data.get("dialect","mandarin")

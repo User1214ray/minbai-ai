@@ -12,6 +12,8 @@ from discovery import discover
 from sources import cached_search, public_term
 from commands import MAX_COMMAND, resolve
 from media import MAX_IMAGE_BYTES, decode_image, interpret_screen
+from dialect_registry import REGISTRY
+from reading_audio import ASR_LANGUAGES, SPEAKABLE, capabilities as speech_capabilities, synthesize, transcribe
 from simplification import MAX_CHARS, simplify
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -35,8 +37,10 @@ load_env_file()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 windows = OrderedDict()
 media_windows = OrderedDict()
+speech_windows = OrderedDict()
 BYTE_LIMIT = 90000
 MEDIA_BYTE_LIMIT = 2900000
+SPEECH_BYTE_LIMIT = 570_000
 
 
 def reply(data, status=200):
@@ -88,13 +92,17 @@ async def health():
 async def capabilities():
     configured = bool(os.getenv("READER_AI_API_KEY") and os.getenv("READER_AI_MODEL"))
     zhihu = bool(os.getenv("ZHIHU_ACCESS_SECRET","").strip())
+    speech = speech_capabilities()
     return reply({"status":"ok","text":configured,
                   "screen":bool(configured and os.getenv("READER_VISION_MODEL")),
                   "zhihu":zhihu,
                   "transcription":"browser",
-                  "note":"语音识别由浏览器提供，本站不接收音频上传；截图仅在确认后发送一次。",
+                  "cloudSpeech":speech["available"],
+                  "speech":speech,
+                  "note":"语音唤醒由浏览器处理，只返回文字。云端转写只在你点「发送转写」后发送这段录音；云端朗读只发送要朗读的回答；截图仅在确认后发送一次。",
                   "limits":{"command":MAX_COMMAND,"focus":400,"context":1600,
-                            "imageBytes":MAX_IMAGE_BYTES,"question":200}})
+                            "imageBytes":MAX_IMAGE_BYTES,"question":200,
+                            "speechSeconds":speech["maxSeconds"],"speechText":speech["maxTextChars"]}})
 
 
 @app.post("/api/v1/commands")
@@ -142,6 +150,31 @@ async def screen_interpret(request:Request):
     return reply({k:v for k,v in result.items() if k!="http"},status)
 
 
+@app.post("/api/v1/reading-speech/{action}")
+async def reading_speech(action:str, request:Request):
+    if action not in ("transcribe","synthesize"):
+        return error("接口不存在。",404)
+    if not allowed(request.client.host if request.client else "local",limit=10,store=speech_windows):
+        return error("语音请求较多，请稍后再试。",429)
+    data, failure = await read_payload(request,SPEECH_BYTE_LIMIT if action=="transcribe" else 5_000)
+    if failure is not None:
+        return failure
+    if action == "transcribe":
+        encoded, language = data.get("audio"), data.get("language")
+        if set(data)!={"audio","language"} or not isinstance(encoded,str) or not isinstance(language,str) or language not in ASR_LANGUAGES:
+            return error("请提供一段录音并选择语种。",400)
+        result = await transcribe(encoded,language)
+    else:
+        text = data.get("text")
+        dialect = data.get("dialect","mandarin")
+        if set(data)-{"text","dialect"} or not isinstance(text,str) or not 1<=len(text.strip())<=600 or not text.strip():
+            return error("每次可朗读 1 到 600 字。",400)
+        if not isinstance(dialect,str) or dialect not in SPEAKABLE:
+            return error("这种话暂时没有可用的朗读音色，可以阅读文字。",400)
+        result = await synthesize(text.strip(),dialect)
+    return reply({k:v for k,v in result.items() if k!="http"},result.get("http",200))
+
+
 @app.post("/api/{action}")
 async def submit(action:str,request:Request):
     if action not in ("sources","explain","concepts","simplify"):
@@ -173,7 +206,10 @@ async def submit(action:str,request:Request):
         focus,context,mode,domain = (data.get("focus"),data.get("context"),data.get("mode","plain"),data.get("domain",""))
         question = data.get("question", "")
         history = data.get("history", [])
-        if (set(data)-{"focus","context","mode","domain","question","history"} or not isinstance(question,str) or len(question)>300
+        voice_dialect = data.get("voiceDialect","")
+        if (set(data)-{"focus","context","mode","domain","question","history","voiceDialect"}
+                or not isinstance(voice_dialect,str) or voice_dialect not in ("","auto","unknown",*SPEAKABLE)
+                or not isinstance(question,str) or len(question)>300
                 or not all(isinstance(v,str) for v in (focus,context,mode,domain))
                 or not 1<=len(focus)<=400 or not focus.strip() or len(context)>1600 or focus not in context
                 or mode not in MODES or len(domain)>60 or (mode=="analogy" and not domain.strip())):
@@ -189,6 +225,8 @@ async def submit(action:str,request:Request):
             payload["question"] = question.strip()
             if history:
                 payload["history"] = history
+            if voice_dialect:
+                payload["voiceDialect"] = "mandarin" if voice_dialect == "unknown" else voice_dialect
         result = await explain(payload)
     status = result.get("http",200)
     return reply({k:v for k,v in result.items() if k!="http"},status)

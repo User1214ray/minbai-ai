@@ -38,8 +38,14 @@ button.concept-term:hover, button.concept-term[aria-expanded="true"] {background
   display: flex; justify-content: space-between; gap: 8px; z-index: 2; align-items: flex-start}
 .concept-card header button {min-height: 40px}
 .concept-card small {color: var(--muted)}
-.concept-card h3 {margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px}
-.concept-card h3 img{width:30px;height:30px;object-fit:contain;flex-shrink:0}
+.concept-header h3 {margin:0;min-width:0;font-size:20px;line-height:1.25;
+  display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.concept-header h3 img {width:30px;height:30px;object-fit:contain;flex-shrink:0}
+.sheet .concept-header {display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:8px 12px;margin-bottom:8px}
+.sheet .concept-header h3 {font-size:18px}
+.sheet .concept-header h3 img {width:24px;height:24px}
+.sheet .concept-header .card-actions {display:flex;gap:6px}
 .concept-card h4 {margin: 12px 0 4px; font-size: 14px; color: var(--brand-deep)}
 .concept-card p {margin: 0 0 8px}
 .concept-plain {font-weight: 600}

@@ -43,6 +43,15 @@ try {
       await term.tap();
       const sheet = page.getByRole('dialog').filter({hasText:'在这篇文章里'}).first();
       await sheet.waitFor();
+      assert.equal(await sheet.getAttribute('aria-labelledby'), 'card-title');
+      assert.equal(await sheet.locator('#card-title').count(), 1);
+      const avatar = await sheet.locator('#card-title img').evaluate(img => {
+        const rect = img.getBoundingClientRect();
+        const title = img.parentElement.getBoundingClientRect();
+        return {width:rect.width,height:rect.height,fit:getComputedStyle(img).objectFit,
+          centerOffset:Math.abs(rect.top+rect.height/2-title.top-title.height/2)};
+      });
+      assert.deepEqual(avatar, {width:24,height:24,fit:'contain',centerOffset:0});
       await sheet.getByRole('button',{name:/关闭/}).first().tap();
       await sheet.waitFor({state:'hidden'});
       assert.ok(await term.evaluate(element=>element===document.activeElement),

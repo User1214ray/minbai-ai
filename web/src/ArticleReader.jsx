@@ -27,7 +27,7 @@ function ConceptContent({concept, simpled, busy, failure, onSimpler, onDeep, onC
     else setNotice(result.message);
   }
   return <>
-    <header>
+    <header className="concept-header">
       <h3 id="card-title"><MascotAvatar/>{concept.term}</h3>
       <div className="card-actions">
         <button onClick={speak}>{speech.current ? '停止朗读' : '朗读'}</button>
@@ -95,7 +95,6 @@ function ConceptSheet({sheet, onClose, onSimpler, onDeep, simpled, busy, failure
     <section role="dialog" aria-modal="true" aria-labelledby="card-title" className="sheet">
       <div className="sheet-grip" aria-hidden="true"/>
       <div className="sheet-scroll">
-        <h3 id="card-title" className="visually-hidden">词语解释</h3>
         <div ref={closeRef}><ConceptContent concept={sheet.concept} simpled={simpled} busy={busy}
           failure={failure} onSimpler={()=>onSimpler(sheet.concept,sheet.paragraph)}
           onDeep={()=>onDeep(sheet.concept,sheet.paragraph,sheet.anchor)} onClose={onClose}/></div>

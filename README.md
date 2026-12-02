@@ -1,5 +1,7 @@
 # 明白 AI · 阅读工作台 / Mingbai AI Reader
 
+## [打开公网预览 / Open live demo](https://minbai-ai.onrender.com/)
+
 一个从原文开始的认知辅助工具。粘贴文章或打开示例，在原文与简明版之间切换；点击难词查看结合语境的解释，或“再简单一点”；也可以按住麦克风说话，或圈选一张截图来提问。项目独立于上层目录的旧版。
 
 A reading workspace built around the original text. Switch between the original and a plain-language version, open a term card in context, ask for a simpler explanation, or use the voice command and one confirmed screenshot. This rebuild runs separately from the legacy application.

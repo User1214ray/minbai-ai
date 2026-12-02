@@ -13,6 +13,8 @@
 
 前端命令从 `web` 执行，后端命令从 `server` 执行。浏览器测试可用 `READER_TEST_URL` 指定本地或测试服务。 / Run front-end commands in `web` and back-end commands in `server`. Use `READER_TEST_URL` to target a running service.
 
+无障碍主流程使用 `node tests/accessibility-browser.mjs` 验证。长文分批与继续阅读分别位于 [plainReading](../web/src/plainReading.js) 和 [readingSession](../web/src/readingSession.js)。 / Use the accessibility browser suite for the core journey. Batching and opt-in reading resume have dedicated modules.
+
 ## 分支与存档 / Branches and snapshots
 
 - 当前屏幕圈画存档 / Screen annotation snapshot · `reader-studio-screen-annotation-v1`

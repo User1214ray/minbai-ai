@@ -3,7 +3,7 @@ import {BACKGROUNDS, FONT_PRESETS, LINE_HEIGHTS, PARAGRAPH_GAPS, RATES} from './
 
 function Segmented({name, options, value, onChange}) {
   return <div className="segmented" role="group" aria-label={name}>
-    {options.map(([label,item])=><button key={String(item)} type="button" aria-selected={value===item}
+    {options.map(([label,item])=><button key={String(item)} type="button" aria-pressed={value===item}
       onClick={()=>onChange(item)}>{label}</button>)}
   </div>;
 }
@@ -13,7 +13,7 @@ function Switch({label, checked, onChange, hint}) {
     <input type="checkbox" checked={checked} onChange={event=>onChange(event.target.checked)}/></label>;
 }
 
-export default function SettingsPanel({prefs, onChange, onReset}) {
+export default function SettingsPanel({prefs, onChange, onReset,remember,onRemember}) {
   const preview = '把难懂的内容，慢慢读懂。点击词语，还能查看解释。';
   return <div className="settings">
     <section aria-label="字号">
@@ -53,6 +53,8 @@ export default function SettingsPanel({prefs, onChange, onReset}) {
         onChange={value=>onChange({tracking:value})}/>
       <Switch label="词语提示" hint="在原文中标记可能难懂的词" checked={prefs.hints}
         onChange={value=>onChange({hints:value})}/>
+      {onRemember && <Switch label="记住阅读进度" hint="在当前标签页保存原文和段落位置" checked={remember}
+        onChange={onRemember}/>}
       <h3>朗读语速</h3>
       <Segmented name="朗读语速" options={RATES} value={prefs.rate}
         onChange={value=>onChange({rate:value})}/>

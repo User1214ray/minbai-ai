@@ -192,7 +192,7 @@ export default function AssistPanel({selection}) {
   return <section className="assist" aria-label="语音与屏幕助手">
     <div className="assist-head"><div><h2>语音与屏幕助手</h2>
       <p>说话或圈选截图来提问。语音识别由浏览器提供；截图只在你确认后发送一次，可随时全部停止。</p></div>
-      <button onClick={()=>stopAll()}>全部停止</button></div>
+      <button onClick={()=>{stopAll();window.dispatchEvent(new Event('reading-all-stop'));}}>全部停止</button></div>
     <div className="assist-grid">
       <div className="assist-block"><h3>语音指令</h3>
         <p className="assist-selection">{selection

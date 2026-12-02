@@ -3,7 +3,7 @@ import {parseText, readLocalFile} from './workspace.js';
 import {MascotHero} from './Mascot.jsx';
 import {samples} from './samples.js';
 
-export default function StartPage({onRead, notice}) {
+export default function StartPage({onRead, onResume, notice}) {
   const [title,setTitle] = useState('');
   const [text,setText] = useState('');
   const [error,setError] = useState('');
@@ -28,7 +28,7 @@ export default function StartPage({onRead, notice}) {
     setTitle(current => current || file.name.replace(/\.txt$/i,''));
     setError('');
   }
-  return <main className="start" ref={home}>
+  return <main id="main" tabIndex={-1} className="start" ref={home}>
     <MascotHero/>
     <h1>把难懂的，慢慢读懂。</h1>
     <p className="lead">放入一段文章，我们一起看。</p>
@@ -37,6 +37,7 @@ export default function StartPage({onRead, notice}) {
       <textarea id="start-text" rows={6} value={text} placeholder="粘贴你想读懂的内容"
         onChange={event=>{setText(event.target.value);setError('');}}/>
       <div className="start-row">
+        {onResume && <button type="button" onClick={onResume}>继续上次阅读</button>}
         <button className="primary" type="submit" disabled={!text.trim()}>开始阅读</button>
         <button type="button" className="secondary" onClick={()=>onRead({...samples[0],isSample:true})}>试读一篇示例</button>
         <div className="file-row"><button type="button" onClick={()=>fileRef.current?.click()}>从 .txt 导入</button>

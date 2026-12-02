@@ -1,9 +1,9 @@
 import React, {useEffect,useRef,useState} from 'react';
 import {MAX_IMAGE_BYTES,postJSON} from './assist.js';
-import {BRUSH_COLORS,BRUSH_WIDTHS,captureInk,inkBounds} from './screenAnnotation.js';
+import {BRUSH_COLORS,BRUSH_WIDTHS,captureInk,inkBounds,rectangleStroke} from './screenAnnotation.js';
 import './screen-annotation.css';
 
-export default function ScreenAnnotation({article,question,onClose,onAnswer}) {
+export default function ScreenAnnotation({article,question,onClose,onAnswer,paragraphs=[],initialParagraph,onParagraph}) {
   const dialog = useRef(null);
   const toolbar = useRef(null);
   const pointer = useRef(null);
@@ -14,6 +14,8 @@ export default function ScreenAnnotation({article,question,onClose,onAnswer}) {
   const [draft,setDraft] = useState(null);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
+  const [paragraph,setParagraph] = useState(String(initialParagraph || 1));
+  const [rectangle,setRectangle] = useState({x:20,y:15,w:55,h:30});
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -119,6 +121,7 @@ export default function ScreenAnnotation({article,question,onClose,onAnswer}) {
   const marks = draft ? [...strokes,draft] : strokes;
   const bounds = marks.length && toolbar.current ? visibleBounds() : null;
   const uploadRegion = bounds ? inkBounds(marks,bounds) : null;
+  const preview = paragraphs[Number(paragraph)-1];
   return <dialog ref={dialog} className="screen-annotation" aria-labelledby="screen-annotation-title"
     onCancel={event=>{event.preventDefault();onClose();}}>
     <svg className="annotation-ink" aria-label="文章标注画布" role="img"
@@ -137,6 +140,31 @@ export default function ScreenAnnotation({article,question,onClose,onAnswer}) {
         <button type="button" onClick={onClose}>取消</button>
       </div>
       <p>确认后只发送虚线框内的截图和问题。</p>
+      {onParagraph && paragraphs.length>0 && <details className="annotation-alternative">
+        <summary>不用画笔，选择段落</summary>
+        <label>段落编号 <input type="number" min="1" max={paragraphs.length} step="1"
+          value={paragraph} disabled={busy} onChange={event=>setParagraph(event.target.value)}/></label>
+        <p aria-live="polite">{preview ? Array.from(preview).slice(0,70).join('') : '请输入有效的段落编号。'}</p>
+        <button type="button" disabled={!preview || busy} onClick={()=>onParagraph(Number(paragraph))}>
+          解释所选段落
+        </button>
+      </details>}
+      <details className="annotation-alternative">
+        <summary>不用拖动，设置矩形选区</summary>
+        <div className="annotation-sliders">
+          {[['x','左侧位置'],['y','顶部位置'],['w','选区宽度'],['h','选区高度']].map(([key,label])=>
+            <label key={key}>{label}<input type="range" min={key==='x' || key==='y' ? 0 : 10}
+              max="100" step="5" value={rectangle[key]} disabled={busy} aria-valuetext={rectangle[key]+'%'}
+              onChange={event=>setRectangle({...rectangle,[key]:Number(event.target.value)})}/></label>
+          )}
+        </div>
+        <button type="button" disabled={busy} onClick={()=>{
+          const visible = visibleBounds();
+          const mark = visible && rectangleStroke(visible,rectangle,color,width);
+          if (mark) {setStrokes(old=>[...old,mark]);setNotice('矩形已标出。');}
+          else setNotice('屏幕上没有足够的可见区域，可以选择段落。');
+        }}>添加矩形选区</button>
+      </details>
       <div className="annotation-controls">
         <div className="annotation-colors" role="group" aria-label="画笔颜色">
           {BRUSH_COLORS.map(([value,label])=><button key={value} type="button" aria-label={label}

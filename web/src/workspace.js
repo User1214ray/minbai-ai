@@ -17,8 +17,12 @@ export async function readLocalFile(file) {
   }
 }
 
+export function sourceParagraphs(text) {
+  return text.split(/\r\n|[\r\n\v\f\u001c-\u001e\u0085\u2028\u2029]/u).map(line=>line.trim()).filter(Boolean);
+}
+
 export function makeOutline(text) {
-  return text.split(/\r\n|[\r\n]/u).map(line => line.trim()).filter(Boolean).map(line => {
+  return sourceParagraphs(text).map(line => {
     const sentence = line.match(/^[^。！？!?]+[。！？!?]?/u)?.[0] || line;
     const chars = Array.from(sentence);
     return chars.length > 22 ? chars.slice(0, 22).join('') + '…' : sentence;

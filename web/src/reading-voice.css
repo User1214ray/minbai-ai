@@ -1,6 +1,6 @@
 .reading-voice {
-  position:fixed;z-index:34;right:max(12px,env(safe-area-inset-right));bottom:16px;
-  width:min(340px,calc(100% - 24px));pointer-events:none;
+  position:fixed;z-index:34;right:max(12px,env(safe-area-inset-right));bottom:72px;
+  width:min(365px,calc(100% - 24px));pointer-events:none;
   display:flex;align-items:flex-end;flex-direction:column;gap:8px;
 }
 .reading-voice-panel,.reading-voice-launch {pointer-events:auto}
@@ -30,11 +30,22 @@
   min-height:44px;padding:6px 12px;border-radius:24px;box-shadow:0 3px 14px #18244920;
 }
 .reading-voice-hint {font-size:13px;color:var(--muted);margin:8px 0}
+.reading-voice-log {
+  max-height:min(31dvh,260px);overflow:auto;overscroll-behavior:contain;
+  display:grid;gap:8px;padding:4px;margin:8px 0;
+}
+.reading-voice-question {
+  width:fit-content;max-width:88%;margin:0 0 5px auto;padding:6px 10px;
+  border:1px solid var(--line);border-radius:12px 12px 3px 12px;overflow-wrap:anywhere;
+}
+.reading-voice-actions {flex-wrap:wrap}
 .reading-voice-bubble {
-  background:var(--brand-soft);padding:10px 12px;border-radius:12px;margin:8px 0;
+  background:var(--brand-soft);padding:10px 12px;border-radius:12px 12px 12px 3px;
   overflow-wrap:anywhere;white-space:pre-line;
 }
 .reading-voice-bubble p {margin:0}
+.reading-voice-bubble details {font-size:14px;margin-top:6px}
+.reading-voice-bubble summary {color:var(--brand-deep);cursor:pointer;padding-block:4px}
 .reading-voice-panel form {margin-top:10px}
 .reading-voice-panel input {
   min-width:0;flex:1;font:inherit;color:var(--ink);background:var(--paper);

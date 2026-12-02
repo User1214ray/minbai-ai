@@ -28,7 +28,9 @@ try {
   const requests = [];
   await page.route('**/api/explain', route=>{
     requests.push(route.request().postDataJSON());
-    return route.fulfill({json:{status:'ok',plain:'缓存是临时保存的数据。',contextual:'这可以减少重复读取。'}});
+    return route.fulfill({json:{status:'ok',
+      plain:requests.length===1 ? '缓存是临时保存的数据。' : '缓存可以加快下一次访问。',
+      contextual:'这可以减少重复读取。'}});
   });
   await page.goto(process.env.READER_TEST_URL || 'http://127.0.0.1:8091');
   await page.getByRole('button',{name:'试读一篇示例'}).click();
@@ -41,6 +43,12 @@ try {
   await speak('随口说的话');
   assert.equal(requests.length,0);
   await speak('明白 AI，给我解释一下缓存是什么意思');
+  const draft = page.getByRole('textbox',{name:'向明白 AI 提问'});
+  await page.getByRole('button',{name:'确认提问'}).waitFor();
+  assert.equal(requests.length,0);
+  assert.equal(await draft.inputValue(),'给我解释一下缓存是什么意思');
+  await draft.fill('缓存是什么意思');
+  await page.getByRole('button',{name:'确认提问'}).click();
   await page.getByText('缓存是临时保存的数据。',{exact:false}).waitFor();
   assert.equal(requests[0].focus,'缓存');
   assert.ok(requests[0].context.includes('缓存'));
@@ -57,9 +65,15 @@ try {
   await page.getByRole('button',{name:'问明白 AI'}).click();
   await page.getByRole('textbox',{name:'向明白 AI 提问'}).fill('缓存是什么');
   await page.getByRole('button',{name:'提问',exact:true}).click();
-  await page.getByText('缓存是临时保存的数据。',{exact:false}).waitFor();
+  await page.getByText('缓存可以加快下一次访问。',{exact:true}).waitFor();
   assert.equal(requests.length,2);
+  assert.equal(requests[1].history.length,1);
+  assert.equal(await page.getByRole('log',{name:'本篇问答记录'}).locator('.reading-voice-turn').count(),2);
   assert.equal(await page.evaluate(()=>window.recognitionStarts),2);
+  await page.getByRole('button',{name:'开启语音唤醒'}).click();
+  await page.getByRole('button',{name:'等待唤醒'}).waitFor();
+  await page.getByRole('button',{name:'全部停止'}).click();
+  assert.equal(await page.evaluate(()=>window.mic),null);
   console.log('Reading assistant: wake word, bounded excerpt, narration, microphone release and typed fallback passed.');
 } finally {
   await browser.close();

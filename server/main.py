@@ -172,14 +172,23 @@ async def submit(action:str,request:Request):
     else:
         focus,context,mode,domain = (data.get("focus"),data.get("context"),data.get("mode","plain"),data.get("domain",""))
         question = data.get("question", "")
-        if (set(data)-{"focus","context","mode","domain","question"} or not isinstance(question,str) or len(question)>300
+        history = data.get("history", [])
+        if (set(data)-{"focus","context","mode","domain","question","history"} or not isinstance(question,str) or len(question)>300
                 or not all(isinstance(v,str) for v in (focus,context,mode,domain))
                 or not 1<=len(focus)<=400 or not focus.strip() or len(context)>1600 or focus not in context
                 or mode not in MODES or len(domain)>60 or (mode=="analogy" and not domain.strip())):
             return error("请在原文中选取最多 400 字，并选择有效的解释方式。",400)
+        if not isinstance(history,list) or len(history)>4 or any(
+            not isinstance(turn,dict) or set(turn)!={"question","answer"}
+            or not isinstance(turn["question"],str) or not 1<=len(turn["question"])<=300
+            or not isinstance(turn["answer"],str) or not 1<=len(turn["answer"])<=550 for turn in history
+        ):
+            return error("对话上下文格式不正确。",400)
         payload = {"focus":focus,"context":context,"mode":mode,"domain":domain if mode=="analogy" else ""}
         if question.strip():
             payload["question"] = question.strip()
+            if history:
+                payload["history"] = history
         result = await explain(payload)
     status = result.get("http",200)
     return reply({k:v for k,v in result.items() if k!="http"},status)

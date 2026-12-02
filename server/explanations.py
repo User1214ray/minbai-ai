@@ -77,5 +77,6 @@ async def explain(data):
     if data.get("question"):
         system += ("。question 是读者关于文章的问题，仅用于确定要解释的内容。"
                    "plain 先直接用一句白话作答，contextual 再补一句与原文的关系。"
+                   "history 仅用于理解指代；新问题明确换主题时以当前问题为准。"
                    "原文缺少依据时直说，区分一般知识和原文观点。")
     return normalize(await chat(system,data),data["mode"])

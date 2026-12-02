@@ -36,7 +36,7 @@ function candidatesIn(line) {
 export function annotateArticle(text) {
   const seen = new Set();
   let number = 0;
-  return text.split(/(\r\n|[\r\n])/u).filter(Boolean).map(line => {
+  return text.split(/(\r\n|[\r\n\v\f\u001c-\u001e\u0085\u2028\u2029])/u).filter(Boolean).map(line => {
     const paragraph = {number:line.trim() ? ++number : 0, parts:[{text:line}]};
     if (!paragraph.number || seen.size >= 12) return paragraph;
     const candidates = candidatesIn(line);

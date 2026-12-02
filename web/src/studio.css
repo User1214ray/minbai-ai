@@ -1,4 +1,4 @@
-:root{--brand:#1772F6;--brand-deep:#145DC0;--brand-soft:#EAF1FF;--paper:#FFFFFF;--soft:#F7F8FA;
+:root{--brand:#1265dc;--brand-deep:#145DC0;--brand-soft:#EAF1FF;--paper:#FFFFFF;--soft:#F7F8FA;
   --ink:#1F2329;--muted:#606975;--line:#E7E9ED;--ground:#FFFFFF;--accent:var(--brand);
   --radius:16px;--card-radius:12px;--sheet-radius:24px;
   font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Segoe UI",system-ui,sans-serif;
@@ -16,7 +16,8 @@ button.secondary{background:var(--brand-soft);border-color:transparent;color:var
 button.subtle{background:transparent;border-color:transparent;color:var(--muted)}
 a{color:var(--brand-deep);text-underline-offset:3px}
 :focus-visible{outline:3px solid #976022;outline-offset:3px}
-.skip{position:fixed;top:-200px;background:#fff;padding:12px;z-index:10}.skip:focus{top:8px}
+.skip{position:fixed;top:-200px;background:#fff;padding:12px;z-index:45}.skip:focus{top:8px}
+html{scroll-padding-top:116px;scroll-padding-bottom:82px}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 h1,h2,h3,h4,p{margin-top:0}
 .hint,.notice,.file-row small{font-size:14px;color:var(--muted);line-height:1.7}
@@ -87,7 +88,7 @@ h1,h2,h3,h4,p{margin-top:0}
 .category{color:var(--brand-deep);font-weight:600}
 .segmented{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
 .segmented button{border:0;background:transparent;min-height:36px;padding:.35em .9em;border-radius:9px;color:var(--muted)}
-.segmented button[aria-selected="true"]{background:var(--paper);color:var(--ink);font-weight:600;
+.segmented button:is([aria-selected="true"],[aria-pressed="true"]){background:var(--paper);color:var(--ink);font-weight:600;
   box-shadow:0 1px 4px #1f23291f}
 .ai-note{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);
   background:var(--brand-soft);border-radius:10px;padding:8px 12px;margin:0 0 14px;line-height:1.6;flex-wrap:wrap}
@@ -99,9 +100,10 @@ h1,h2,h3,h4,p{margin-top:0}
 .outline li:last-child:before{bottom:50%}
 
 /* ---------- mobile toolbar ---------- */
-.toolbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border-top:1px solid var(--line);
-  display:none;align-items:center;gap:10px;padding:8px max(10px,env(safe-area-inset-left)) max(8px,calc(env(safe-area-inset-bottom) + 8px)) max(10px,env(safe-area-inset-right))}
-@media (max-width:760px){.toolbar{display:flex}}
+.toolbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border:1px solid var(--line);
+  width:min(100%,440px);margin:auto;border-radius:14px 14px 0 0;display:flex;align-items:center;gap:8px;
+  padding:8px max(10px,env(safe-area-inset-left)) max(8px,calc(env(safe-area-inset-bottom) + 8px)) max(10px,env(safe-area-inset-right))}
+.toolbar button{padding-inline:.45rem}
 .toolbar button{flex:1;min-width:0;font-size:14px;border-radius:10px}
 .toolbar .toolbar-toggle{flex:0 0 auto;display:flex;align-items:center;gap:6px;font-size:14px;
   border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:.4em .7em}
@@ -121,9 +123,10 @@ textarea{resize:vertical;line-height:1.65}
 .privacy-body,.answer{line-height:1.8}
 
 /* ---------- bottom sheet (mobile concept panel) ---------- */
-.sheet-backdrop{position:fixed;inset:0;z-index:40;background:#1f23294d;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--paper);border:1px solid var(--line);border-radius:var(--sheet-radius) var(--sheet-radius) 0 0;
-  width:100%;max-height:82dvh;display:flex;flex-direction:column;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+dialog.sheet{position:fixed;inset:auto 0 0;margin:0 auto;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--sheet-radius) var(--sheet-radius) 0 0;width:min(100%,560px);max-width:none;
+  max-height:82dvh;overflow:hidden;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+dialog.sheet[open]{display:flex;flex-direction:column}
 .sheet-grip{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
 .sheet .sheet-scroll{overflow:auto}
 
@@ -135,7 +138,7 @@ textarea{resize:vertical;line-height:1.65}
 .settings label,.settings .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
   font-size:15px;min-height:44px}
 .settings input[type="checkbox"]{width:20px;height:20px;accent-color:var(--brand)}
-.settings input[type="range"]{width:100%;accent-color:var(--brand);min-height:32px}
+.settings input[type="range"]{width:100%;min-width:0;accent-color:var(--brand);min-height:32px}
 .font-stepper{display:flex;align-items:center;gap:8px}
 .font-stepper button{min-width:44px;min-height:44px}
 .font-stepper output{min-width:56px;text-align:center;font-variant-numeric:tabular-nums}

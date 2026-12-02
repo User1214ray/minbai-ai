@@ -15,6 +15,22 @@ def test_paragraph_alignment_and_fallback():
     assert capped[1]["text"] == "第二段。"
 
 
+def test_facts_and_restrictions_fall_back_to_the_original():
+    text = "票价20元，仅会员适用。\n儿童不得单独进入。\n路程5千米。"
+    value = {"paragraphs":[
+        {"index":1,"text":"票价99元，人人都可买。"},
+        {"index":2,"text":"儿童可以单独进入。"},
+        {"index":3,"text":"路有5米。"},
+    ]}
+    result = validate_simplification(value,text)
+    assert [item["text"] for item in result] == text.splitlines()
+    assert all(item["fallback"] for item in result)
+    okay = validate_simplification({"paragraphs":[{"index":1,"text":"车票要20元，仅会员适用。"}]},text)
+    assert not okay[0]["fallback"] and okay[0]["text"] == "车票要20元，仅会员适用。"
+    duplicated = validate_simplification({"paragraphs":[{"index":1,"text":"甲。"},{"index":1,"text":"乙。"}]},"原句。")
+    assert duplicated[0]["fallback"]
+
+
 def test_simplify_reports_model_and_shape(monkeypatch):
     async def fail(system, data):
         return {"status":"error","message":"在线模型尚未配置。","http":503}

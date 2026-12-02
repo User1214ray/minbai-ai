@@ -28,7 +28,7 @@ function ConceptContent({concept, simpled, busy, failure, onSimpler, onDeep, onC
   }
   return <>
     <header className="concept-header">
-      <h3 id="card-title"><MascotAvatar/>{concept.term}</h3>
+      <h3 id="card-title" tabIndex={-1}><MascotAvatar/>{concept.term}</h3>
       <div className="card-actions">
         <button onClick={speak}>{speech.current ? '停止朗读' : '朗读'}</button>
         <button onClick={()=>onClose(true)}>关闭</button>
@@ -83,24 +83,29 @@ function ConceptCard({active, panel, onClose, onEnter, onLeave, onSimpler, onDee
 }
 
 function ConceptSheet({sheet, onClose, onSimpler, onDeep, simpled, busy, failure}) {
-  const closeRef = useRef(null);
+  const ref = useRef(null);
   useEffect(()=>{
-    closeRef.current?.focus({preventScroll:true});
-    function escape(event) {if (event.key === 'Escape') {event.stopPropagation();onClose(false);}}
-    document.addEventListener('keydown',escape);
-    return ()=>document.removeEventListener('keydown',escape);
-  },[onClose]);
-  return <div className="sheet-backdrop" onClick={event=>{
-    if (event.target.classList.contains('sheet-backdrop')) onClose(false);}}>
-    <section role="dialog" aria-modal="true" aria-labelledby="card-title" className="sheet">
+    const dialog = ref.current;
+    dialog.showModal();
+    dialog.querySelector('h3')?.focus({preventScroll:true});
+    return ()=>dialog.close();
+  },[]);
+  function dismiss() {
+    ref.current.close();
+    onClose(true);
+  }
+  return <dialog ref={ref} aria-labelledby="card-title" className="sheet"
+    onCancel={event=>{event.preventDefault();dismiss();}}
+    onClick={event=>{
+      if (event.target===ref.current && event.clientY<ref.current.getBoundingClientRect().top) dismiss();
+    }}>
       <div className="sheet-grip" aria-hidden="true"/>
       <div className="sheet-scroll">
-        <div ref={closeRef}><ConceptContent concept={sheet.concept} simpled={simpled} busy={busy}
+        <ConceptContent concept={sheet.concept} simpled={simpled} busy={busy}
           failure={failure} onSimpler={()=>onSimpler(sheet.concept,sheet.paragraph)}
-          onDeep={()=>onDeep(sheet.concept,sheet.paragraph,sheet.anchor)} onClose={onClose}/></div>
+          onDeep={()=>{ref.current.close();onDeep(sheet.concept,sheet.paragraph,sheet.anchor);}} onClose={dismiss}/>
       </div>
-    </section>
-  </div>;
+  </dialog>;
 }
 
 function excerptAround(paragraph, focus, from = paragraph.indexOf(focus)) {
@@ -133,6 +138,14 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
 
   useEffect(()=>()=>discoveryRequest.current?.abort(),[]);
   useEffect(()=>{setSimpled(null);setFailure('');},[text]);
+  useEffect(()=>{
+    clearTimeout(delay.current);
+    clearTimeout(hover.current);
+    setActive(null);
+    setSheet(null);
+    setHelp(null);
+    setSelection(null);
+  },[mode,text]);
 
   useEffect(()=>{
     if (!tracking || !body.current) return;
@@ -271,7 +284,6 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
     else toggle.current?.focus({preventScroll:true});
   }
 
-  const plainParagraphs = simplified?.paragraphs;
   return <article className="article-reader" aria-labelledby="article-title">
     <h2 id="article-title">{title}</h2>
     {!focusMode && <div className="article-options">
@@ -279,17 +291,12 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
         onChange={event=>onMarkedChange?.(event.target.checked)}/>词语提示</label>
       <button className="subtle" onClick={onEdit}>编辑原文</button>
     </div>}
-    {mode === 'plain'
-      ? <div className="article-prose" ref={body}>
-          {plainParagraphs?.map(item=><p key={item.index} id={'paragraph-'+item.index}
-            className={'reader-paragraph' + (tracking && current===item.index ? ' is-current' : '')}
-            >{item.text}</p>)}
-        </div>
-      : <div className="article-prose" ref={body} onPointerUp={captureSelection} onKeyUp={captureSelection}>
+    <div className="article-prose" ref={body} onPointerUp={captureSelection} onKeyUp={captureSelection}>
           {paragraphs.map(({number,parts},i) => number
             ? <p key={i} id={'paragraph-'+number}
                 className={'reader-paragraph' + (tracking && current===number ? ' is-current' : '')}>
-                {parts.map(({text:value,concept},j) => concept && marked
+                {mode==='plain' && simplified?.get(number)?.changed ? simplified.get(number).text :
+                  parts.map(({text:value,concept},j) => concept && marked
                   ? <button className="concept-term" key={j} type="button" aria-haspopup="dialog"
                       aria-expanded={active?.concept === concept || sheet?.concept === concept}
                       aria-controls={active?.concept === concept ? 'concept-card' : undefined}
@@ -301,6 +308,7 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
                         // 否则桌面上的每一次点击都会掉进移动端的底部面板。
                         if (matchMedia('(hover:hover)').matches && matchMedia('(min-width:761px)').matches) {
                           openCard(concept,paragraph,event.currentTarget,true);
+                          if (event.detail===0) requestAnimationFrame(()=>panel.current?.querySelector('h3')?.focus({preventScroll:true}));
                         } else {
                           setActive(null);
                           setSheet({concept,paragraph,anchor:event.currentTarget});
@@ -310,7 +318,7 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
                       }}>{value}</button>
                   : value)}</p>
             : <React.Fragment key={i}>{parts.map(part=>part.text).join('')}</React.Fragment>)}
-        </div>}
+        </div>
     {active && <ConceptCard key={active.concept.query} active={active} panel={panel}
       onClose={close} onEnter={()=>clearTimeout(delay.current)} onLeave={scheduleClose}
       onSimpler={simpler} onDeep={(concept,paragraph,anchor)=>showHelp(concept.term,paragraph,anchor)}

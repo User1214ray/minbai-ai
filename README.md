@@ -2,7 +2,7 @@
 
 ## [打开公网预览 / Open live demo](https://minbai-ai.onrender.com/)
 
-[功能索引与分支存档 / Feature map and branch snapshots](docs/FEATURE-MAP.md)
+[功能索引与分支存档 / Feature map and branch snapshots](docs/FEATURE-MAP.md) · [可访问性路线 / Accessibility roadmap](docs/ACCESSIBILITY-ROADMAP.md)
 
 一个从原文开始的认知辅助工具。粘贴文章或打开示例，在原文与简明版之间切换；点击难词查看结合语境的解释，或“再简单一点”；也可以按住麦克风说话，或圈选一张截图来提问。项目独立于上层目录的旧版。
 
@@ -17,6 +17,10 @@ While reading, open the side assistant and enable voice wake-up. Say “明白 A
 问「明白 AI，给我解释一下这个是什么意思」时，助手会打开文章标注画笔。选择颜色和粗细，圈画后点「确认并解释」。只在确认后发送圈画附近的截图和问题。也可以从助手里手动点「标注当前屏幕」。
 
 Ask “明白 AI，给我解释一下这个是什么意思” to mark a target directly in the visible article. Choose a color and stroke width, draw, then confirm. Only the marked area and question are sent after confirmation. The assistant also has a manual screen marking button.
+
+语音识别的文字可以先改再提交，问答可在本次阅读中回看。桌面和手机均可朗读或解释本段。画笔模式也可用键盘选段，或用滑块设置矩形选区。简明版逐批生成，等待、失败或无法可靠改写时继续显示原文。在阅读设置中开启「记住阅读进度」，可以在同一标签页刷新后继续。
+
+Review or correct voice transcripts before submitting and revisit replies in the current article. Paragraph narration and explanation work on desktop and mobile. In annotation mode, use the keyboard to choose a paragraph or adjust a rectangular selection. Simplification runs in batches and keeps source text available during loading, failure or conservative fallback. Opt in to resume reading after a reload in the same tab.
 
 ## 本地运行 / Run locally
 
@@ -80,9 +84,9 @@ docker run --rm -p 127.0.0.1:8091:8091 --env-file ./server/.env mingbai-reader
 
 ## 数据与架构 / Data and architecture
 
-React 保存当前文章、选区和阅读状态。文件在浏览器解码，上限为 256 KiB、20,000 个 Unicode 码点。内置解释标注来源；主动请求模型时提交选区、局部上下文及可选领域。浏览器本地语音可用时才朗读。语音识别由浏览器提供，可能使用浏览器厂商的云端服务；本站不接收音频上传。截图只在用户点击确认后发送一次圈选区域，服务端不保存图片。
+React 保存当前文章、选区和阅读状态。文件在浏览器解码，上限为 256 KiB、20,000 个 Unicode 码点。内置解释标注来源；主动请求模型时提交选区、局部上下文及可选领域，助手追问会带上最近四轮文字问答。简明版按批提交原文。浏览器本地语音可用时才朗读。语音识别由浏览器提供，可能使用浏览器厂商的云端服务；本站不接收音频上传。截图只在用户点击确认后发送一次圈选区域，服务端不保存图片。
 
-React holds the article and selection in memory. Local file import supports UTF-8 plain text up to 256 KiB and 20,000 Unicode code points. Explicit model calls send only the selected text, its bounded context and optional domain. Speech recognition is supplied by the browser and may use its vendor's cloud service; this service accepts no audio upload. A screenshot is sent once, only after explicit confirmation, and is not stored.
+React holds the article and selection in memory. Local file import supports UTF-8 plain text up to 256 KiB and 20,000 Unicode code points. Explicit model calls send selected text, bounded context and an optional domain. Voice-assistant follow-ups include up to four recent text exchanges. Simplification sends one batch at a time. Speech recognition is supplied by the browser and may use its vendor's cloud service; this service accepts no audio upload. A screenshot is sent once, only after explicit confirmation, and is not stored.
 
 FastAPI 分别提供解释、来源、指令和截图接口。解释没有服务端历史；来源模块只缓存公开查询结果。服务不提供用户资料或音频上传端点。 / FastAPI exposes explanation, source, command and screen endpoints. Explanations have no server history. The source adapter caches public lookup results. There is no profile store or audio upload endpoint.
 

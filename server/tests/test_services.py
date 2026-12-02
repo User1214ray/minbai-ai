@@ -38,6 +38,10 @@ def test_reading_voice_question_is_forwarded_and_bounded(monkeypatch):
     assert client.post("/api/explain", json={**payload,"question":"what is a cache?"}).status_code == 200
     assert seen == [{**payload,"domain":"","question":"what is a cache?"}]
     assert client.post("/api/explain", json={**payload,"question":"x"*301}).status_code == 400
+    history = [{"question":"what is a cache?","answer":"temporary storage"}]
+    assert client.post("/api/explain",json={**payload,"question":"what is it for?","history":history}).status_code == 200
+    assert seen[-1]["history"] == history
+    assert client.post("/api/explain",json={**payload,"question":"what is it for?","history":history*5}).status_code == 400
 
 
 def test_source_grounding():

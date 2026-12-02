@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {explainPassage} from './readerApi.js';
+import RoundedSelect from './RoundedSelect.jsx';
 
 const modes = [
   ['plain','通俗解释'], ['brief','一句话说明'], ['detail','详细解释'], ['principle','原理拆解'],
@@ -29,7 +30,7 @@ export default function PassageHelp({focus, context, onClose}) {
   return <section className="help-panel" aria-label="选段理解">
     <header><h3>读懂这段话</h3><button onClick={onClose} className="subtle">关闭</button></header>
     <blockquote>{focus}</blockquote>
-    <label>解释方式<select value={mode} onChange={e=>setMode(e.target.value)}>{modes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    <RoundedSelect label="解释方式" value={mode} onChange={setMode} options={modes}/>
     {mode === 'analogy' && <label>你熟悉的领域<input value={domain} onChange={e=>setDomain(e.target.value)} maxLength={60} placeholder="例如：烹饪、建筑"/></label>}
     <p className="hint">请求解释会把所选文字、附近原文和你填写的领域发送给模型服务。</p>
     <button disabled={busy || (mode === 'analogy' && !domain.trim())} className="primary" onClick={()=>ask(mode)}>请求 AI 解释</button>

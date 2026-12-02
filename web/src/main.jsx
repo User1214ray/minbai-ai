@@ -28,6 +28,7 @@ function Studio() {
   const [current,setCurrent] = useState(0);
   const speaker = useRef(null);
   const request = useRef(null);
+  const screenArticle = useRef(null);
   const outline = article ? makeOutline(article.text) : [];
 
   useEffect(()=>()=>speaker.current?.stop(),[]);
@@ -143,7 +144,7 @@ function Studio() {
     {view === 'start'
       ? <StartPage onRead={openArticle} notice={notice}/>
       : <main className="desk"><div id="main" className="desk-grid">
-        <section className="paper" aria-label="阅读区">
+        <section className="paper" ref={screenArticle} aria-label="阅读区">
           <div className="paper-meta">
             <span className="category">{article.category}</span>
             <span>{article.isSample ? '编辑示例' : '本地原文'} · {outline.length} 段</span>
@@ -172,6 +173,7 @@ function Studio() {
       </div>
       <p role="status" className="notice" style={{maxWidth:760,margin:'14px auto 0'}}>{notice}</p>
       <ReadingVoice key={edition} text={article.text} selection={selection}
+        screenArticle={screenArticle}
         visibleParagraph={firstVisibleParagraph} rate={RATE_VALUES[prefs.rate] || 1}
         onAudioStart={()=>{stop();window.dispatchEvent(new Event('reading-voice-start'));}}/>
       <nav className="toolbar" aria-label="阅读工具">

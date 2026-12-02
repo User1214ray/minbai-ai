@@ -258,6 +258,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         start();
       },
       ask, play, stop, markScreen,
+      reviewTranscript() {reviewing=true;setReview(true);},
       submit(value,extra) {void ask(value,reviewing,false,undefined,extra);},
       discard() {reviewing=false;setReview(false);setInput('');setTranscribed(null);setReplyDialect(UNKNOWN);setMessage('');resume();},
       simpler() {void ask('',false,true);},
@@ -266,7 +267,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         const reply=[result.plain,result.contextual,result.uncertainty].filter(Boolean).join('\n');
         append({kind:'screen',question:screen.question,plain:result.plain,
           detail:[result.contextual,result.uncertainty].filter(Boolean).join('\n'),
-          source:result.transcript,answer:reply,dialect:'mandarin'});
+          source:result.transcript,answer:reply,dialect:'mandarin',sources:[]});
         if (screen.aloud) play(reply,true);
       },
       stopSpeech() {
@@ -289,6 +290,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         enabled = false;
         clearTimeout(timer);
         if (active) engine.current.abort();
+        recorderReset.current?.();
         speaker?.stop();
         speaker = pendingSpeech = undefined;
         setSpeaking(false);
@@ -412,6 +414,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         controlRef={cloudStop} onStart={()=>actions.current?.cloudStarting()} onEnd={()=>{}}/>}
       {cloud && !busy && <CloudReadingSpeech speech={speech} controlRef={recorderReset}
         onTranscript={result=>{
+          actions.current?.reviewTranscript();
           setInput(wakeQuestion(result.transcript) ?? result.transcript);
           setTranscribed(result);
           setReplyDialect(voiceOptions.some(option=>option.value===result.dialect) ? result.dialect : UNKNOWN);

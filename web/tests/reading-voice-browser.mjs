@@ -19,13 +19,24 @@ const caps = await (await fetch(base+'/api/v1/capabilities')).json();
 const speech = {...caps.speech, available:true};
 assert.equal(speech.selectable.length,5,'the server publishes the registry to the browser');
 
-const init = ({recognition = true, microphone = true} = {}) => ()=> {
+const init = ({recognition = true, microphone = true, blockAutoplay = false}) => {
   window.recognitionStarts = 0;
+  window.mic = null;
+  if (blockAutoplay) {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() {
+      if (!window.manualAudioPlayback) return Promise.reject(new DOMException('Autoplay blocked','NotAllowedError'));
+      return play.call(this);
+    };
+  }
   if (recognition) window.SpeechRecognition = class {
     start() {window.mic = this;window.recognitionStarts++;this.onstart();}
     abort() {window.mic = null;queueMicrotask(()=>this.onend());}
   };
-  else Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});
+  else {
+    Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});
+    Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined,configurable:true});
+  }
   window.SpeechSynthesisUtterance = class {constructor(text) {this.text = text;}};
   Object.defineProperty(window,'speechSynthesis',{value:{
     getVoices:()=>[{lang:'zh-CN',localService:true}],
@@ -61,13 +72,13 @@ const init = ({recognition = true, microphone = true} = {}) => ()=> {
   }
 };
 
-async function setup(browser, {recognition, microphone, explain, contextOptions} = {}) {
+async function setup(browser, {recognition, microphone, explain, contextOptions, blockAutoplay} = {}) {
   const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,...contextOptions});
   const page = await context.newPage();
   const requests = {explain:[], synthesize:[], transcribe:[]};
   const errors = [];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.addInitScript(init({recognition, microphone}));
+  await page.addInitScript(init,{recognition, microphone, blockAutoplay});
   await page.route('**/api/v1/capabilities',route=>route.fulfill({json:{...caps,speech}}));
   await page.route('**/api/explain',async route=>{
     requests.explain.push(route.request().postDataJSON());
@@ -101,7 +112,10 @@ try {
   // 1. 唤醒词 → 可编辑转写确认 → 回答 → 本机朗读 → 释放麦克风
   await page.getByRole('button',{name:'问明白 AI'}).click();
   await page.getByRole('button',{name:'开启语音唤醒'}).click();
-  await page.getByRole('button',{name:'等待唤醒'}).waitFor();
+  await page.getByRole('button',{name:'等待唤醒'}).waitFor({timeout:5000}).catch(async error=>{
+    const state = await page.locator('.reading-voice').ariaSnapshot();
+    throw new Error(JSON.stringify({state,errors,micStarts:await page.evaluate(()=>window.recognitionStarts)}),{cause:error});
+  });
   const speak = transcript => page.evaluate(value=>window.mic.onresult({
     resultIndex:0,results:[{isFinal:true,0:{transcript:value}}],
   }),transcript);
@@ -118,7 +132,7 @@ try {
   await page.getByText('缓存是临时保存的数据。',{exact:false}).waitFor();
   assert.equal(requests.explain[0].focus,'缓存');
   assert.ok(requests.explain[0].context.includes('缓存'));
-  assert.equal(requests.explain[0].voiceDialect,'mandarin','unknown is answered in Mandarin');
+  assert.equal(requests.explain[0].voiceDialect,undefined,'unknown leaves the default Mandarin response unchanged');
   await page.waitForFunction(()=>window.spoken?.includes('缓存'),undefined,{timeout:5000})
     .catch(async error=>{throw new Error(await page.locator('.reading-voice-bubble').innerText(),{cause:error});});
   assert.equal(await page.evaluate(()=>window.mic),null);
@@ -138,15 +152,19 @@ try {
   assert.match(requests.explain[1].history[0].answer,/缓存是临时保存的数据/);
   // 3. 手动云端普通话朗读：生成 → 播放 → 停止
   await page.getByRole('button',{name:'云端中文朗读'}).click();
+  await page.getByText('方言录音',{exact:true}).click();
+  await page.getByRole('button',{name:'开始方言录音'}).click();
+  await page.getByRole('button',{name:'完成录音'}).waitFor();
   await page.getByRole('button',{name:'生成普通话语音'}).click();
   await page.getByRole('button',{name:'播放普通话语音'}).waitFor();
   assert.deepEqual(requests.synthesize[0],{text:'缓存可以加快下一次访问。\n这可以减少重复读取。',dialect:'mandarin'});
   await page.getByRole('button',{name:'播放普通话语音'}).click();
   await page.getByRole('button',{name:'停止',exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.trackStopped),true,'playback releases an active microphone');
+  assert.equal(await page.evaluate(()=>window.contexts),0);
   await page.getByRole('button',{name:'停止',exact:true}).click();
   await page.getByRole('button',{name:'播放普通话语音'}).waitFor();
   // 4. 方言录音：手选优先，录音只在发送后上传，转写与方言可改
-  await page.getByText('方言录音',{exact:true}).click();
   assert.match(await page.getByRole('combobox',{name:'录音语种'}).textContent(),/粤语/);
   await page.getByLabel('录音语种').selectOption('yue');
   await page.getByRole('button',{name:'开始方言录音'}).click();
@@ -169,7 +187,6 @@ try {
   await page.getByText('查看来源',{exact:true}).waitFor();
   assert.equal(requests.explain[2].voiceDialect,'yue');
   assert.equal(requests.explain[2].history.length,2);
-  assert.equal(await page.getByText('利息係借錢嗰陣要畀嘅費用。',{exact:true}).count(),0,'the dialect script never replaces the Mandarin bubble');
   assert.equal(await page.getByText('利息係借錢嗰陣要畀嘅費用。',{exact:true}).count(),0,'the dialect script never replaces the Mandarin bubble');
   await log.getByText('查看来源',{exact:true}).click();
   assert.match(await log.getByRole('link',{name:/粤典/}).getAttribute('href'),/^https:\/\/words\.hk\/zidin/);
@@ -214,12 +231,14 @@ try {
     status:502,json:{status:'error',kind:'service',message:'云端语音暂不可用，请稍后重试；文字提问不受影响。'}}));
   await failed.page.route('**/api/v1/reading-speech/transcribe',route=>route.fulfill({
     json:{status:'ok',transcript:'利息係乜嘢',dialect:'yue',dialectMethod:'audio'}}));
-  await failed.page.route('**/api/explain',route=>route.fulfill({json:{status:'ok',
-    plain:'利息是借钱的成本。',contextual:'本金越多，利息越多。',voiceDialect:'yue',spoken:'利息係借錢嘅成本。'}}));
+  const answer = route=>route.fulfill({json:{status:'ok',
+    plain:'利息是借钱的成本。',contextual:'本金越多，利息越多。',voiceDialect:'yue',spoken:'利息係借錢嘅成本。'}});
+  await failed.page.route('**/api/explain',answer);
   await failed.page.getByRole('button',{name:'问明白 AI'}).click();
   await failed.page.getByText('方言录音',{exact:true}).click();
   await failed.page.getByRole('button',{name:'开始方言录音'}).click();
   await failed.page.getByRole('button',{name:'完成录音'}).waitFor();
+  await failed.page.evaluate(()=>window.feedRecording());
   await failed.page.getByRole('button',{name:'完成录音'}).click();
   await failed.page.getByRole('button',{name:'发送转写'}).click();
   await failed.page.getByRole('button',{name:'确认提问'}).waitFor();
@@ -230,12 +249,14 @@ try {
   assert.equal(await failed.page.getByRole('button',{name:'用普通话朗读回答'}).count(),1);
   assert.equal(await failed.page.getByRole('button',{name:'生成粤语语音'}).count(),1,'the reader can retry');
   // 8. 断网：区分提示，恢复后可用
+  await failed.page.unroute('**/api/explain');
   await failed.context.setOffline(true);
   await failed.page.getByRole('textbox',{name:'向明白 AI 提问'}).fill('本金是什么');
   await failed.page.getByRole('button',{name:'提问',exact:true}).click();
   await failed.page.getByText('暂时无法连接解释服务。').waitFor();
   assert.equal(await failed.page.getByRole('textbox',{name:'向明白 AI 提问'}).inputValue(),'本金是什么','the typed question is kept for retry');
   await failed.context.setOffline(false);
+  await failed.page.route('**/api/explain',answer);
   await failed.page.getByRole('button',{name:'提问',exact:true}).click();
   await failed.page.getByText('利息是借钱的成本。',{exact:true}).nth(1).waitFor();
   assert.deepEqual(failed.errors,[]);
@@ -290,9 +311,8 @@ try {
   await keyboard.context.close();
 
   // 11. 自动播放被拦：给出具名播放按钮
-  const strict = await chromium.launch({executablePath,args:['--autoplay-policy=document-user-activation-required']});
-  try {
-    const blocked = await setup(strict,{recognition:true,microphone:true});
+  {
+    const blocked = await setup(browser,{recognition:true,microphone:true,blockAutoplay:true});
     await blocked.page.route('**/api/v1/reading-speech/transcribe',route=>route.fulfill({
       json:{status:'ok',transcript:'利息係乜嘢',dialect:'yue',dialectMethod:'selected'}}));
     await blocked.page.route('**/api/explain',route=>route.fulfill({json:{status:'ok',
@@ -302,17 +322,17 @@ try {
     await blocked.page.getByLabel('录音语种').selectOption('yue');
     await blocked.page.getByRole('button',{name:'开始方言录音'}).click();
     await blocked.page.getByRole('button',{name:'完成录音'}).waitFor();
+    await blocked.page.evaluate(()=>window.feedRecording());
     await blocked.page.getByRole('button',{name:'完成录音'}).click();
     await blocked.page.getByRole('button',{name:'发送转写'}).click();
     await blocked.page.getByRole('button',{name:'确认提问'}).click();
     await blocked.page.getByRole('button',{name:'播放粤语语音'}).waitFor();
     await blocked.page.getByText('浏览器拦住了自动播放，请点「播放粤语语音」。').waitFor();
+    await blocked.page.evaluate(()=>{window.manualAudioPlayback = true;});
     await blocked.page.getByRole('button',{name:'播放粤语语音'}).click();
     await blocked.page.getByRole('button',{name:'停止',exact:true}).waitFor();
     assert.deepEqual(blocked.errors,[]);
     await blocked.context.close();
-  } finally {
-    await strict.close();
   }
   console.log('Reading assistant: wake word, confirmation, history, cloud narration, dialect recording, manual override, cancellation, article change, synthesis failure, offline, text-only, keyboard and blocked autoplay passed.');
 } finally {

@@ -11,6 +11,7 @@ WORKDIR /app/server
 COPY server/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server/*.py ./
+COPY server/data/ ./data/
 COPY --from=frontend /work/dist /app/web/dist
 USER 65534
 EXPOSE 8091

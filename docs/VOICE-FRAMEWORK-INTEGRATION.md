@@ -1,5 +1,7 @@
 # 语音框架集成 / Voice framework integration
 
+本页保留首次集成记录。后续真人小样本、桌面 AudioWorklet、供应商条款与发布验收见[语音框架发布验收](VOICE-RELEASE-VALIDATION.md)。 / This page records the initial integration. See [release validation](VOICE-RELEASE-VALIDATION.md) for later human-sample, desktop AudioWorklet, provider terms and release checks.
+
 集成分支 `integrate/dialect-voice-framework`（本地提交 `d06fddf` 起）。基线与移植：主线 `511910b` + 本地未提交无障碍改动先固化成 `d06fddf`，随后逐文件移植原型 `codex/voice-framework-dialect-replies@92ed05c`。原型分叉自 `3197f24`，不是 `511910b` 的祖先；`reading_audio.py`、`CloudReadingSpeech.jsx`、`recordWav.js` 等文件在主线上完全缺失。未合并、未推送、未发布。
 
 Integration branch `integrate/dialect-voice-framework`, based on local commit `d06fddf`: `main@511910b` plus the owner's uncommitted accessibility work was snapshotted first, then the prototype at `92ed05c` was ported file by file. The prototype forked from `3197f24` and is not an ancestor of `511910b`; several speech files were absent from main. Nothing was merged, pushed or published.

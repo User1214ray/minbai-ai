@@ -32,4 +32,4 @@ Generated from `server/data/speech_sources.json` (2026-12-02; see the file heade
 - [Qwen Omni](https://help.aliyun.com/zh/model-studio/qwen-omni)：方言列表“四川话、上海话、粤语、闽南语、陕西话、南京话、天津话、北京话”；Base64 编码后 <10MB；仅支持流式输出；地域为北京、新加坡。
 - [Qwen3-TTS 音色列表](https://help.aliyun.com/zh/model-studio/qwen-tts-voice-list)（页面更新 2026-11-30）：五个原型音色的方言标签逐行核对一致；`language_type` 默认 `Auto`，文本上限 600 字符；音频 URL 有效期 24 小时。
 
-未核实 / Not verified：阿里云百炼服务协议正文中的数据留存条款、方言专用准确率指标、API 场景声音复刻授权条款；这些项保持「待验证」，不作为已达标证据。/ Provider service-agreement retention clauses, dialect-specific accuracy metrics and API-scenario voice-cloning terms were not checked; they remain pending, not evidence of compliance.
+后续已核对百炼公开协议与复刻帮助。当前语音 API 的原始录音保留天数、方言准确率承诺及具体复刻授权仍待取得证据。/ The public agreement and cloning guide were reviewed. Raw-audio retention for the configured API, dialect accuracy commitments and specific cloning rights remain unverified. [验收记录 / Validation record](VOICE-RELEASE-VALIDATION.md)

@@ -1,4 +1,5 @@
 import {createPerformance} from './performance.js';
+import {mascotFrame} from './mascotFraming.js';
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/liukanshan-rigged.glb`;
 
@@ -111,10 +112,13 @@ export async function mountMascot(canvas, options = {}) {
     const height = Math.max(1, Math.round(parent.clientHeight));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // 竖屏时稍微退后一点，别让耳朵被裁掉
-    camera.position.z = camera.aspect < 0.95 ? 3.05 : 2.85;
-    camera.lookAt(0, .61, 0);
+    // Include the nose and tail throughout a full turn, with room for gestures.
+    const frame = mascotFrame(size, camera.aspect, camera.fov);
+    camera.position.set(0, frame.targetY + frame.distance * .04, frame.distance);
+    camera.far = Math.max(20, frame.distance + 4);
+    camera.lookAt(0, frame.targetY, 0);
     camera.updateProjectionMatrix();
+    if (reducedMotion) renderer.render(scene, camera);
   }
 
   function applyPose(time, dt) {

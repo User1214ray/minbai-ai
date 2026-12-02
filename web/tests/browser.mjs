@@ -95,6 +95,21 @@ try {
         selection.addRange(range);
       });
       await page.getByRole('button',{name:'解释选中文字'}).click();
+      const explanationMode = page.getByRole('combobox',{name:'解释方式'});
+      await explanationMode.focus();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      assert.equal(await explanationMode.textContent(),'一句话说明');
+      assert.equal(await explanationMode.getAttribute('aria-expanded'),'false');
+      await explanationMode.click();
+      await page.keyboard.press('Escape');
+      assert.equal(await explanationMode.getAttribute('aria-expanded'),'false');
+      await explanationMode.click();
+      await page.getByRole('option',{name:'用熟悉的领域解释'}).click();
+      await page.getByLabel('你熟悉的领域').waitFor();
+      await explanationMode.click();
+      await page.getByRole('option',{name:'通俗解释',exact:true}).click();
       const modes = [];
       await page.route('**/api/explain', async route=>{
         const payload=route.request().postDataJSON();

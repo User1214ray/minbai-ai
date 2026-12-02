@@ -44,7 +44,7 @@ h1,h2,h3,h4,p{margin-top:0}
 
 /* ---------- start page ---------- */
 .start{max-width:720px;margin:auto;padding:clamp(24px,5vh,64px) clamp(18px,4vw,32px) 96px;text-align:center}
-.hero-stage{position:relative;width:min(196px,40vw);aspect-ratio:3/4;margin:0 auto 8px;
+.hero-stage{position:relative;width:min(300px,70vw);aspect-ratio:15/14;margin:0 auto 8px;
   -webkit-user-select:none;user-select:none;touch-action:pan-y}
 /* 白色角色压在纯白页面上会糊成一片，垫一层几乎看不见的底衬把它托起来 */
 .hero-stage::before{content:'';position:absolute;inset:4% 0 2%;border-radius:50%;
@@ -120,6 +120,22 @@ dialog::backdrop{background:#1f23294d}
   border-radius:10px;background:var(--paper);color:var(--ink);padding:10px;font-weight:400}
 textarea{resize:vertical;line-height:1.65}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.rounded-select{position:relative;margin:12px 0;font-size:14px}
+.rounded-select-label{display:block;font-weight:600;margin-bottom:8px}
+.rounded-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  width:100%;min-height:48px;padding:12px 16px;border-radius:16px;text-align:left}
+.rounded-select-trigger[aria-expanded="true"]{border-color:var(--brand);background:var(--paper)}
+.rounded-select-chevron{flex-shrink:0;color:var(--brand-deep);transition:transform .15s}
+.rounded-select-trigger[aria-expanded="true"] .rounded-select-chevron{transform:rotate(180deg)}
+.rounded-select-menu{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:10;
+  padding:8px;max-height:320px;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 36px #1f23291c}
+.rounded-select-option{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 14px;min-height:44px;border-radius:12px;cursor:pointer;font-weight:400}
+.rounded-select-option.is-active{background:var(--brand-soft);color:var(--brand-deep)}
+.rounded-select-option[aria-selected="true"]{color:var(--brand-deep);font-weight:600}
+.rounded-select-option svg{flex-shrink:0}
+@media(prefers-reduced-motion:reduce){.rounded-select-chevron{transition:none}}
 .privacy-body,.answer{line-height:1.8}
 
 /* ---------- bottom sheet (mobile concept panel) ---------- */

@@ -9,14 +9,14 @@ export function speechErrorMessage(code) {
 }
 
 export function createRecognizer({onInterim = () => {}, onFinal = () => {}, onError = () => {},
-  onEnd = () => {}, Recognition} = {}) {
+  onEnd = () => {}, onStart = () => {}, continuous = false, Recognition} = {}) {
   const Ctor = Recognition === undefined
     ? (globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition) : Recognition;
   if (!Ctor) return null;
   let recognition;
   try { recognition = new Ctor(); } catch { return null; }
   recognition.lang = 'zh-CN';
-  recognition.continuous = false;
+  recognition.continuous = continuous;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
   recognition.onresult = event => {
@@ -30,13 +30,15 @@ export function createRecognizer({onInterim = () => {}, onFinal = () => {}, onEr
     if (final.trim()) onFinal(final.trim());
   };
   recognition.onerror = event => {
-    if (event.error !== 'aborted') onError(speechErrorMessage(event.error));
+    if (event.error !== 'aborted') onError(speechErrorMessage(event.error),event.error);
   };
   recognition.onend = () => onEnd();
+  recognition.onstart = () => onStart();
   return {
     start() {
       try { recognition.start(); } catch { onError('语音识别暂时无法启动，请稍后再试。'); }
     },
     stop() { try { recognition.stop(); } catch { /* already stopped */ } },
+    abort() { try { recognition.abort(); } catch { /* already stopped */ } },
   };
 }

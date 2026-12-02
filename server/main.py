@@ -171,11 +171,16 @@ async def submit(action:str,request:Request):
         result = await simplify(passage,chat)
     else:
         focus,context,mode,domain = (data.get("focus"),data.get("context"),data.get("mode","plain"),data.get("domain",""))
-        if (set(data)-{"focus","context","mode","domain"} or not all(isinstance(v,str) for v in (focus,context,mode,domain))
+        question = data.get("question", "")
+        if (set(data)-{"focus","context","mode","domain","question"} or not isinstance(question,str) or len(question)>300
+                or not all(isinstance(v,str) for v in (focus,context,mode,domain))
                 or not 1<=len(focus)<=400 or not focus.strip() or len(context)>1600 or focus not in context
                 or mode not in MODES or len(domain)>60 or (mode=="analogy" and not domain.strip())):
             return error("请在原文中选取最多 400 字，并选择有效的解释方式。",400)
-        result = await explain({"focus":focus,"context":context,"mode":mode,"domain":domain if mode=="analogy" else ""})
+        payload = {"focus":focus,"context":context,"mode":mode,"domain":domain if mode=="analogy" else ""}
+        if question.strip():
+            payload["question"] = question.strip()
+        result = await explain(payload)
     status = result.get("http",200)
     return reply({k:v for k,v in result.items() if k!="http"},status)
 

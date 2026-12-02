@@ -4,6 +4,7 @@ import ArticleReader from './ArticleReader.jsx';
 import AssistPanel from './AssistPanel.jsx';
 import Editor from './Editor.jsx';
 import Modal from './Modal.jsx';
+import ReadingVoice from './ReadingVoice.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
 import StartPage from './StartPage.jsx';
 import {MascotAvatar} from './Mascot.jsx';
@@ -67,6 +68,7 @@ function Studio() {
   function speak() {
     if (speaking) {stop();return;}
     if (!article) return;
+    window.dispatchEvent(new Event('reading-audio-start'));
     setNotice('');
     const result = readAloud(article.text,{rate:RATE_VALUES[prefs.rate] || 1,
       onEnd:message=>{speaker.current = null;setSpeaking(false);if(message)setNotice(message);}});
@@ -169,6 +171,9 @@ function Studio() {
         {!prefs.focus && <AssistPanel key={edition} selection={selection}/>}
       </div>
       <p role="status" className="notice" style={{maxWidth:760,margin:'14px auto 0'}}>{notice}</p>
+      <ReadingVoice key={edition} text={article.text} selection={selection}
+        visibleParagraph={firstVisibleParagraph} rate={RATE_VALUES[prefs.rate] || 1}
+        onAudioStart={()=>{stop();window.dispatchEvent(new Event('reading-voice-start'));}}/>
       <nav className="toolbar" aria-label="阅读工具">
         <button onClick={speak}>{speaking ? '暂停朗读' : '朗读全文'}</button>
         <button className="toolbar-toggle" aria-pressed={prefs.hints}

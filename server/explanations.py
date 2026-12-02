@@ -74,4 +74,8 @@ async def explain(data):
               "只返回 JSON 字符串字段 plain（一句白话）、contextual（联系这一段）、example（准确的应用或例子）、"
               "similarity、difference、reason。仅在类比模式使用后三个字段。类比成立时给出明确的相同关系和差异；"
               "不成立时 reason 说明原因，contextual 改用原理拆解。任务：" + MODES[data["mode"]])
+    if data.get("question"):
+        system += ("。question 是读者关于文章的问题，仅用于确定要解释的内容。"
+                   "plain 先直接用一句白话作答，contextual 再补一句与原文的关系。"
+                   "原文缺少依据时直说，区分一般知识和原文观点。")
     return normalize(await chat(system,data),data["mode"])

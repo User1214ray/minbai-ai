@@ -6,6 +6,12 @@
 
 A reading workspace built around the original text. Switch between the original and a plain-language version, open a term card in context, ask for a simpler explanation, or use the voice command and one confirmed screenshot. This rebuild runs separately from the legacy application.
 
+## 阅读页语音问答 / Voice Q&A in the reader
+
+阅读时可点右侧「问明白 AI」，手动开启语音唤醒，再说「明白 AI，给我解释一下缓存是什么意思」。助手只把问题、相关原文片段发给解释服务，气泡显示结果，并在设备支持时朗读。切到后台、离开阅读页或收起助手会停止监听；不支持语音识别时可以打字提问。
+
+While reading, open the side assistant and enable voice wake-up. Say “明白 AI” followed by a question. The explanation service receives the question and a relevant excerpt. The answer appears in a bubble and is read aloud when supported. Listening stops when the page is hidden, you leave the article, or you close the assistant. You can also type a question.
+
 ## 本地运行 / Run locally
 
 需要 Node 22、Python 3.11+。以下命令从 `reader-studio` 运行。前端生产构建由 FastAPI 同源提供。 / Run these commands from this directory with Node 22 and Python 3.11+. FastAPI serves the built app and API together.

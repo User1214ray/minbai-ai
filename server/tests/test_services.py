@@ -25,6 +25,21 @@ def test_provider_cannot_present_an_unqualified_analogy():
     assert result["reason"] and not result["similarity"]
 
 
+def test_reading_voice_question_is_forwarded_and_bounded(monkeypatch):
+    seen = []
+
+    async def explain(data):
+        seen.append(data)
+        return {"status": "ok", "plain": "answer"}
+
+    monkeypatch.setattr("main.explain", explain)
+    client = TestClient(app)
+    payload = {"focus":"cache","context":"a cache stores data","mode":"brief"}
+    assert client.post("/api/explain", json={**payload,"question":"what is a cache?"}).status_code == 200
+    assert seen == [{**payload,"domain":"","question":"what is a cache?"}]
+    assert client.post("/api/explain", json={**payload,"question":"x"*301}).status_code == 400
+
+
 def test_source_grounding():
     item = {"ContentType":"Answer","Title":"Contract fixture","Url":"https://www.zhihu.com/answer/123?utm_source=test"}
     assert filter_answers([item,dict(item,Url="https://example.org/answer/123"),item]) == [{"title":item["Title"],"url":item["Url"]}]

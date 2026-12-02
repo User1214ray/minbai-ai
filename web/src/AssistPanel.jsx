@@ -64,8 +64,11 @@ export default function AssistPanel({selection}) {
   useEffect(() => {
     function hidden() { if (document.hidden) stopAll('页面已隐藏，语音与屏幕已停止。'); }
     document.addEventListener('visibilitychange',hidden);
+    function releaseAudio() {recognizer.current?.abort();setMic('off');stopSpeech();}
+    window.addEventListener('reading-voice-start',releaseAudio);
     return () => {
       document.removeEventListener('visibilitychange',hidden);
+      window.removeEventListener('reading-voice-start',releaseAudio);
       recognizer.current?.stop();
       pending.current?.abort();
       speaker.current?.stop();
@@ -93,6 +96,7 @@ export default function AssistPanel({selection}) {
   function startVoice() {
     setNotice(''); setTranscript('');
     if (!recognizer.current) {setNotice('此浏览器不支持语音识别，请直接输入指令。');return;}
+    window.dispatchEvent(new Event('reading-audio-start'));
     stopSpeech();
     recognizer.current.start();
     setMic('listening');
@@ -100,6 +104,7 @@ export default function AssistPanel({selection}) {
   function speakAnswer() {
     if (speaker.current) {stopSpeech();return;}
     if (!answer) return;
+    window.dispatchEvent(new Event('reading-audio-start'));
     const text = [answer.plain,answer.contextual,answer.example,answer.transcript,answer.uncertainty]
       .filter(Boolean).join('。');
     const result = readAloud(text,{onEnd:message=>{speaker.current = null;setSpeaking(false);if(message)setNotice(message);}});

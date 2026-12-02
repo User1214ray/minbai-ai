@@ -1,12 +1,14 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {MascotAvatar} from './Mascot.jsx';
+import ScreenAnnotation from './ScreenAnnotation.jsx';
+import {needsScreenTarget} from './screenAnnotation.js';
 import {explainPassage} from './readerApi.js';
 import {readingVoiceContext, wakeQuestion} from './readingVoice.js';
 import {createRecognizer} from './speech.js';
 import {readAloud} from './workspace.js';
 import './reading-voice.css';
 
-export default function ReadingVoice({text, selection, visibleParagraph, rate, onAudioStart}) {
+export default function ReadingVoice({text, selection, visibleParagraph, rate, onAudioStart, screenArticle}) {
   const [open,setOpen] = useState(false);
   const [mic,setMic] = useState('off');
   const [available,setAvailable] = useState(false);
@@ -15,6 +17,8 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
   const [answer,setAnswer] = useState('');
   const [busy,setBusy] = useState(false);
   const [speaking,setSpeaking] = useState(false);
+  const [screen,setScreen] = useState(null);
+  const [screenAnswer,setScreenAnswer] = useState(false);
   const engine = useRef(null);
   const actions = useRef(null);
   const settings = useRef(null);
@@ -73,6 +77,11 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
     async function ask(value, aloud, simpler = false) {
       followupUntil = 0;
       const current = settings.current;
+      const screenQuestion = wakeQuestion(value) ?? value;
+      if (!simpler && needsScreenTarget(screenQuestion)) {
+        markScreen(screenQuestion,aloud);
+        return;
+      }
       const selectedText = window.getSelection()?.toString().trim();
       const payload = simpler ? lastQuestion : readingVoiceContext(value,{
         text:current.text, paragraph:current.visibleParagraph(),
@@ -80,6 +89,7 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       });
       setOpen(true);
       setAnswer('');
+      setScreenAnswer(false);
       if (!payload) {
         setMessage('你想问哪个词或哪句话？可以告诉我词名，或选中原文再问。');
         return;
@@ -145,6 +155,12 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       },
     });
     setAvailable(Boolean(engine.current));
+    function markScreen(question,aloud) {
+      stop();
+      setMessage('');
+      setOpen(false);
+      setScreen({question,aloud});
+    }
     actions.current = {
       toggleMic() {
         if (enabled) {stop();setMessage('');return;}
@@ -154,7 +170,7 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
         setOpen(false);
         start();
       },
-      ask, play, stop, simpler() {void ask('',true,true);}, stopSpeech() {
+      ask, play, stop, markScreen, simpler() {void ask('',true,true);}, stopSpeech() {
         speaker?.stop();
         speaker = pendingSpeech = undefined;
         setSpeaking(false);
@@ -184,6 +200,17 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
   }
 
   return <aside className="reading-voice" aria-label="刘看山阅读助手">
+    {screen && <ScreenAnnotation article={screenArticle} question={screen.question}
+      onClose={()=>{setScreen(null);setOpen(true);}}
+      onAnswer={result=>{
+        const reply=[result.plain,result.contextual,result.uncertainty].filter(Boolean).join('\n');
+        setScreenAnswer(true);
+        setAnswer(reply);
+        setMessage('');
+        setOpen(true);
+        setScreen(null);
+        if (screen.aloud) actions.current?.play(reply);
+      }}/>}
     {open && <section id="reading-voice-panel" className="reading-voice-panel" aria-label="明白 AI 语音问答">
       <header><MascotAvatar/><strong>明白 AI</strong>
         <button type="button" onClick={()=>{actions.current?.stop();setOpen(false);setMessage('');}}>收起助手</button>
@@ -193,13 +220,14 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       <p className="reading-voice-hint">{!available ? '此浏览器可用文字提问。' : mic === 'off'
         ? '开启后，浏览器会监听唤醒词。离开页面时自动停止。'
         : mic === 'starting' ? '正在开启麦克风…' : '说「明白 AI，给我解释一下……」'}</p>
+      <button type="button" onClick={()=>actions.current?.markScreen('请解释我圈出的内容。',false)}>标注当前屏幕</button>
       {(message || answer) && <div className="reading-voice-bubble" role="status">
         {message && <p>{message}</p>}{answer && <p>{answer}</p>}
       </div>}
       {answer && <div className="reading-voice-actions">
         <button type="button" onClick={()=>speaking
           ? actions.current?.stopSpeech() : actions.current?.play(answer)}>{speaking ? '停止朗读' : '朗读回答'}</button>
-        <button type="button" onClick={()=>actions.current?.simpler()}>再简单一点</button>
+        {!screenAnswer && <button type="button" onClick={()=>actions.current?.simpler()}>再简单一点</button>}
       </div>}
       <form onSubmit={submit}>
         <input aria-label="向明白 AI 提问" placeholder="也可以打字提问" maxLength={300}

@@ -2,6 +2,8 @@
 
 ## [打开公网预览 / Open live demo](https://minbai-ai.onrender.com/)
 
+[功能索引与分支存档 / Feature map and branch snapshots](docs/FEATURE-MAP.md)
+
 一个从原文开始的认知辅助工具。粘贴文章或打开示例，在原文与简明版之间切换；点击难词查看结合语境的解释，或“再简单一点”；也可以按住麦克风说话，或圈选一张截图来提问。项目独立于上层目录的旧版。
 
 A reading workspace built around the original text. Switch between the original and a plain-language version, open a term card in context, ask for a simpler explanation, or use the voice command and one confirmed screenshot. This rebuild runs separately from the legacy application.
@@ -11,6 +13,10 @@ A reading workspace built around the original text. Switch between the original 
 阅读时可点右侧「问明白 AI」，手动开启语音唤醒，再说「明白 AI，给我解释一下缓存是什么意思」。助手只把问题、相关原文片段发给解释服务，气泡显示结果，并在设备支持时朗读。切到后台、离开阅读页或收起助手会停止监听；不支持语音识别时可以打字提问。
 
 While reading, open the side assistant and enable voice wake-up. Say “明白 AI” followed by a question. The explanation service receives the question and a relevant excerpt. The answer appears in a bubble and is read aloud when supported. Listening stops when the page is hidden, you leave the article, or you close the assistant. You can also type a question.
+
+问「明白 AI，给我解释一下这个是什么意思」时，助手会打开文章标注画笔。选择颜色和粗细，圈画后点「确认并解释」。只在确认后发送圈画附近的截图和问题。也可以从助手里手动点「标注当前屏幕」。
+
+Ask “明白 AI，给我解释一下这个是什么意思” to mark a target directly in the visible article. Choose a color and stroke width, draw, then confirm. Only the marked area and question are sent after confirmation. The assistant also has a manual screen marking button.
 
 ## 本地运行 / Run locally
 

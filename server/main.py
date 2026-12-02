@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from explanations import MODES, chat, explain
+from dialect_lexicon import VOICE_LABELS
 from discovery import discover
 from sources import cached_search, public_term
 from commands import MAX_COMMAND, resolve
@@ -161,9 +162,11 @@ async def reading_speech(action:str, request:Request):
         result = await transcribe(encoded,language)
     else:
         text = data.get("text")
-        if set(data)!={"text"} or not isinstance(text,str) or not 1<=len(text.strip())<=600:
+        dialect = data.get("dialect","mandarin")
+        if (set(data)-{"text","dialect"} or not isinstance(text,str) or not 1<=len(text.strip())<=600
+                or not isinstance(dialect,str) or dialect not in VOICE_LABELS):
             return error("每次可朗读 1 到 600 字。",400)
-        result = await synthesize(text.strip())
+        result = await synthesize(text.strip(),dialect)
     return reply({k:v for k,v in result.items() if k!="http"},result.get("http",200))
 
 
@@ -198,7 +201,10 @@ async def submit(action:str,request:Request):
         focus,context,mode,domain = (data.get("focus"),data.get("context"),data.get("mode","plain"),data.get("domain",""))
         question = data.get("question", "")
         history = data.get("history", [])
-        if (set(data)-{"focus","context","mode","domain","question","history"} or not isinstance(question,str) or len(question)>300
+        voice_dialect = data.get("voiceDialect","")
+        if (set(data)-{"focus","context","mode","domain","question","history","voiceDialect"}
+                or not isinstance(voice_dialect,str) or voice_dialect not in ("","auto",*VOICE_LABELS)
+                or not isinstance(question,str) or len(question)>300
                 or not all(isinstance(v,str) for v in (focus,context,mode,domain))
                 or not 1<=len(focus)<=400 or not focus.strip() or len(context)>1600 or focus not in context
                 or mode not in MODES or len(domain)>60 or (mode=="analogy" and not domain.strip())):
@@ -215,6 +221,8 @@ async def submit(action:str,request:Request):
             payload["question"] = question.strip()
             if history:
                 payload["history"] = history
+            if voice_dialect:
+                payload["voiceDialect"] = voice_dialect
         result = await explain(payload)
     status = result.get("http",200)
     return reply({k:v for k,v in result.items() if k!="http"},status)

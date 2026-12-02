@@ -60,9 +60,31 @@ def test_reading_speech_validates_input_and_normalizes_provider_audio(monkeypatc
     assert client.post(path+"transcribe",json={"audio":"bad","language":"zh"}).status_code == 400
     assert not calls
     audio = base64.b64encode(b"RIFF0000WAVE"+bytes(44)).decode()
-    assert client.post(path+"transcribe",json={"audio":audio,"language":"yue"}).json()["transcript"] == "你好"
+    result = client.post(path+"transcribe",json={"audio":audio,"language":"yue"}).json()
+    assert result["transcript"] == "你好" and result["dialect"] == "yue" and result["dialectMethod"] == "selected"
     assert calls[-1]["asr_options"]["language"] == "yue"
     assert client.post(path+"synthesize",json={"text":"你好"}).json()["url"].startswith("https://")
+    for dialect, voice in {"yue":"Rocky","sichuan":"Eric","hokkien":"Roy","wuu":"Jada"}.items():
+        result = client.post(path+"synthesize",json={"text":"你好","dialect":dialect}).json()
+        assert result["dialect"] == dialect and calls[-1]["input"]["voice"] == voice
+
+
+def test_audio_dialect_detection_distinguishes_unknown_from_mandarin(monkeypatch):
+    import base64
+
+    async def provider(path, payload):
+        if payload["stream"]:
+            return {"text":"sichuan" if detected[0] else "uncertain"}
+        return {"choices":[{"message":{"content":"利息如何计算","annotations":[{"language":"zh"}]}}]}
+
+    detected = [True]
+    monkeypatch.setattr("reading_audio.provider",provider)
+    client = TestClient(app)
+    payload = {"audio":base64.b64encode(b"RIFF0000WAVE"+bytes(44)).decode(),"language":"auto"}
+    path = "/api/v1/reading-speech/transcribe"
+    assert client.post(path,json=payload).json()["dialect"] == "sichuan"
+    detected[0] = False
+    assert client.post(path,json=payload).json()["dialect"] == "unknown"
 
 
 def test_dialect_sources_are_from_reviewed_entries_not_model_output(monkeypatch):
@@ -71,18 +93,20 @@ def test_dialect_sources_are_from_reviewed_entries_not_model_output(monkeypatch)
 
     async def chat(system, data):
         seen.append(data)
-        return {"plain":"解释","contextual":"上下文","example":"例子",
+        return {"plain":"解释","contextual":"上下文","example":"例子","spoken":"同你講下",
                 "dialectSources":[{"url":"https://example.invalid/"}]}
 
     monkeypatch.setattr(explanations,"chat",chat)
     client = TestClient(app)
     payload = {"focus":"利息","context":"本金用于计算利息。","mode":"brief"}
-    tagged = client.post("/api/explain",json={**payload,"question":"利息係乜嘢？"}).json()
+    tagged = client.post("/api/explain",json={**payload,"question":"利息係乜嘢？","voiceDialect":"auto"}).json()
     assert seen[-1]["dialect_hints"][0]["gloss"] == "什么"
     assert tagged["dialectSources"][0]["publisher"] == "粤典"
     assert tagged["dialectSources"][0]["url"].startswith("https://words.hk/zidin/")
+    assert tagged["plain"] == "解释" and tagged["spoken"] == "同你講下" and tagged["voiceDialect"] == "yue"
     untagged = client.post("/api/explain",json={**payload,"question":"利息是什么？"}).json()
     assert "dialectSources" not in untagged
+    assert "spoken" not in untagged
     assert "dialect_hints" not in seen[-1]
 
 

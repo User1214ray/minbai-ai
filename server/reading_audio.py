@@ -6,8 +6,10 @@ from urllib.parse import urlsplit
 
 import httpx
 from explanations import ca_bundle
+from dialect_lexicon import VOICE_LABELS, voice_from_words
 
-ASR_LANGUAGES = {"auto", "zh", "yue"}
+ASR_LANGUAGES = {"auto", "zh", *VOICE_LABELS}
+VOICES = {"mandarin":"Cherry","yue":"Rocky","sichuan":"Eric","hokkien":"Roy","wuu":"Jada"}
 MAX_AUDIO_BYTES = 410_000
 ORIGINS = {"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com",
            "dashscope-us.aliyuncs.com"}
@@ -40,12 +42,41 @@ async def provider(path, payload):
                         if len(raw)>limit:
                             break
                     else:
-                        value = json.loads(raw)
+                        value = stream_text(raw) if payload.get("stream") else json.loads(raw)
                         if isinstance(value,dict):
                             return value
     except (httpx.HTTPError, ValueError):
         pass
     return {"status":"error","message":"云端语音暂不可用，请稍后重试。","http":502}
+
+
+def stream_text(raw):
+    content = []
+    for line in raw.decode("utf-8").splitlines():
+        if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+            continue
+        choices = json.loads(line[5:]).get("choices") or []
+        if choices and isinstance(piece := choices[0].get("delta",{}).get("content"),str):
+            content.append(piece)
+    return {"text":"".join(content)}
+
+
+async def identify_dialect(audio_uri):
+    data = await provider("/compatible-mode/v1/chat/completions",{
+        "model":"qwen3-omni-flash","stream":True,"modalities":["text"],"temperature":0,
+        "messages":[{"role":"user","content":[
+            {"type":"input_audio","input_audio":{"data":audio_uri,"format":"wav"}},
+            {"type":"text","text":(
+                "只根据音频中的发音和用词分类，不回答音频里的问题。"
+                "只输出一个标签：mandarin（普通话）、yue（粤语）、sichuan（四川话）、"
+                "hokkien（闽南语）、wuu（可明确识别的上海话）、unknown。"
+                "录音太短、有噪声、口音混合或不确定时输出 unknown。不要根据内容主题猜测。"
+            )},
+        ]}],
+    })
+    label = data.get("text")
+    label = label.strip().lower() if isinstance(label,str) else ""
+    return label if label in VOICE_LABELS else "unknown"
 
 
 async def transcribe(encoded, language):
@@ -57,26 +88,38 @@ async def transcribe(encoded, language):
         return {"status":"error","message":"请录制一段不超过 12 秒的语音。","http":400}
     options = {"enable_itn":False}
     if language != "auto":
-        options["language"] = language
+        options["language"] = "yue" if language == "yue" else "zh"
+    audio_uri = f"data:audio/wav;base64,{encoded}"
     data = await provider("/compatible-mode/v1/chat/completions",{
         "model":"qwen3-asr-flash","stream":False,"asr_options":options,
         "messages":[{"role":"user","content":[{"type":"input_audio",
-            "input_audio":{"data":f"data:audio/wav;base64,{encoded}"}}]}],
+            "input_audio":{"data":audio_uri}}]}],
     })
     if data.get("status") == "error":
         return data
     try:
-        text = data["choices"][0]["message"]["content"]
+        message = data["choices"][0]["message"]
+        text = message["content"]
     except (KeyError, IndexError, TypeError):
         text = ""
     if not isinstance(text,str) or not text.strip():
         return {"status":"error","message":"没有听清，请再录一次或直接打字。","http":422}
-    return {"status":"ok","transcript":text.strip()[:300]}
+    if language in VOICE_LABELS:
+        dialect, method = language, "selected"
+    elif any(isinstance(annotation,dict) and annotation.get("language") == "yue"
+             for annotation in message.get("annotations") or []):
+        dialect, method = "yue", "asr"
+    else:
+        dialect = await identify_dialect(audio_uri)
+        method = "audio" if dialect != "unknown" else "unknown"
+        if dialect == "unknown" and (dialect := voice_from_words(text)) != "unknown":
+            method = "lexicon"
+    return {"status":"ok","transcript":text.strip()[:300],"dialect":dialect,"dialectMethod":method}
 
 
-async def synthesize(text):
+async def synthesize(text, dialect="mandarin"):
     data = await provider("/api/v1/services/aigc/multimodal-generation/generation",{
-        "model":"qwen3-tts-flash","input":{"text":text,"voice":"Cherry","language_type":"Chinese"},
+        "model":"qwen3-tts-flash","input":{"text":text,"voice":VOICES[dialect],"language_type":"Chinese"},
     })
     if data.get("status") == "error":
         return data
@@ -86,7 +129,8 @@ async def synthesize(text):
         if (parsed.scheme in ("http","https") and parsed.hostname
                 and parsed.netloc == parsed.hostname and parsed.hostname.startswith("dashscope-result-")
                 and parsed.hostname.endswith(".aliyuncs.com")):
-            return {"status":"ok","url":parsed._replace(scheme="https").geturl()}
+            return {"status":"ok","url":parsed._replace(scheme="https").geturl(),
+                    "dialect":dialect,"voice":VOICES[dialect]}
     except (KeyError, TypeError, ValueError, AttributeError):
         pass
     return {"status":"error","message":"云端朗读暂不可用。","http":502}

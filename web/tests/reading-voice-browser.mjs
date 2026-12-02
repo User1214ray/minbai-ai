@@ -44,21 +44,25 @@ try {
   });
   const requests = [];
   const recordings = [];
+  const narration = [];
   await page.route('**/api/explain', route=>{
     requests.push(route.request().postDataJSON());
     return route.fulfill({json:{status:'ok',
       plain:requests.length===1 ? '缓存是临时保存的数据。' : '可以把它想成手边常用的书。',
       contextual:'这可以减少重复读取。',
+      ...(requests.length===3 ? {voiceDialect:'yue',spoken:'利息係借錢嗰陣要畀嘅費用。'} : {}),
       dialectSources:requests.length===3 ? [{
         term:'乜嘢',variety:'粤语',publisher:'粤典',url:'https://words.hk/zidin/%E4%B9%9C%E5%98%A2',
       }] : []}});
   });
   await page.route('**/api/v1/capabilities',route=>route.fulfill({json:{status:'ok',cloudSpeech:true}}));
-  await page.route('**/api/v1/reading-speech/synthesize',route=>
-    route.fulfill({json:{status:'ok',url:'https://dashscope-result-test.oss-cn-beijing.aliyuncs.com/audio.wav'}}));
+  await page.route('**/api/v1/reading-speech/synthesize',route=>{
+    narration.push(route.request().postDataJSON());
+    return route.fulfill({json:{status:'ok',url:'https://dashscope-result-test.oss-cn-beijing.aliyuncs.com/audio.wav'}});
+  });
   await page.route('**/api/v1/reading-speech/transcribe',route=>{
     recordings.push(route.request().postDataJSON());
-    return route.fulfill({json:{status:'ok',transcript:'利息係乜嘢'}});
+    return route.fulfill({json:{status:'ok',transcript:'利息係乜嘢',dialect:'yue',dialectMethod:'selected'}});
   });
   await page.goto(process.env.READER_TEST_URL || 'http://127.0.0.1:8091');
   await page.getByRole('button',{name:'试读一篇示例'}).click();
@@ -112,11 +116,16 @@ try {
   assert.equal(recordings[0].language,'yue');
   assert.equal(Buffer.from(recordings[0].audio,'base64').toString('ascii',0,4),'RIFF');
   assert.equal(requests.length,2);
+  assert.equal(await page.getByLabel('回复语音').inputValue(),'yue');
   await page.getByRole('button',{name:'提问',exact:true}).click();
   await log.getByText('查看来源',{exact:true}).click();
   assert.match(await log.getByRole('link',{name:/粤典/}).getAttribute('href'),/^https:\/\/words\.hk\/zidin\//);
   assert.match(await log.getByRole('link',{name:/Qwen3-ASR-Flash/}).getAttribute('href'),/^https:\/\/help\.aliyun\.com\//);
   assert.equal(requests.length,3);
+  await page.getByText('语音已生成，点播放收听。').waitFor();
+  assert.deepEqual(narration.at(-1),{text:'利息係借錢嗰陣要畀嘅費用。',dialect:'yue'});
+  assert.equal(requests[2].voiceDialect,'yue');
+  assert.equal(await log.getByText('利息係借錢嗰陣要畀嘅費用。').count(),0);
   console.log('Reading assistant: wake word, narration, transcript history, follow-up context and cloud playback passed.');
 } finally {
   await browser.close();

@@ -14,6 +14,8 @@ ENTRIES = (
      "https://sutian.moe.edu.tw/zh-hant/su/5022/"),
     (("啥物事",), "北部吴语", "什么或什么东西", "Wiktionary", wiktionary("啥物事")),
 )
+VOICE_LABELS = {"mandarin":"普通话", "yue":"粤语", "sichuan":"四川话", "hokkien":"闽南语", "wuu":"上海话"}
+VARIETY_VOICES = {"粤语":"yue", "四川话":"sichuan", "台湾台语":"hokkien"}
 
 
 def dialect_hints(question):
@@ -22,3 +24,9 @@ def dialect_hints(question):
         for forms, variety, gloss, publisher, url in ENTRIES
         if (term := next((form for form in forms if form in question), ""))
     ]
+
+
+def voice_from_words(question):
+    matches = {VARIETY_VOICES[entry["variety"]] for entry in dialect_hints(question)
+               if entry["variety"] in VARIETY_VOICES}
+    return next(iter(matches)) if len(matches) == 1 else "unknown"

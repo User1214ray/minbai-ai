@@ -1,4 +1,4 @@
-export async function explainPassage({focus, context, mode = 'plain', domain = '', question, history},
+export async function explainPassage({focus, context, mode = 'plain', domain = '', question, history, voiceDialect},
   {fetcher = fetch, signal} = {}) {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -8,7 +8,7 @@ export async function explainPassage({focus, context, mode = 'plain', domain = '
   try {
     const response = await fetcher('/api/explain', {
       method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store',
-      signal:controller.signal, body:JSON.stringify({focus,context,mode,domain,question,history}),
+      signal:controller.signal, body:JSON.stringify({focus,context,mode,domain,question,history,voiceDialect}),
     });
     const data = await response.json().catch(() => null);
     if (response.ok && data?.status === 'ok') return data;

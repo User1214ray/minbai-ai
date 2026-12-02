@@ -6,7 +6,7 @@ import {explainPassage} from './readerApi.js';
 import {readingVoiceContext, recentVoiceHistory, wakeQuestion} from './readingVoice.js';
 import {createRecognizer} from './speech.js';
 import {readAloud} from './workspace.js';
-import {speechSources} from './readingVoiceSources.js';
+import {replyDialects,speechSources} from './readingVoiceSources.js';
 import './reading-voice.css';
 
 export default function ReadingVoice({text, selection, visibleParagraph, rate, onAudioStart}) {
@@ -15,7 +15,9 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
   const [available,setAvailable] = useState(false);
   const [cloud,setCloud] = useState(false);
   const [input,setInput] = useState('');
-  const [transcribed,setTranscribed] = useState(false);
+  const [transcribed,setTranscribed] = useState(null);
+  const [replyDialect,setReplyDialect] = useState('unknown');
+  const [autoNarration,setAutoNarration] = useState(false);
   const [message,setMessage] = useState('');
   const [turns,setTurns] = useState([]);
   const [audioNote,setAudioNote] = useState('');
@@ -39,7 +41,7 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
 
   useEffect(() => {
     let enabled = false, active = false, disposed = false;
-    let started = 0, followupUntil = 0, timer, request, speaker, pendingSpeech, lastQuestion;
+    let started = 0, followupUntil = 0, timer, request, speaker, pendingSpeech, lastQuestion, lastVoice;
     let conversation = [];
     function stop() {
       enabled = false;
@@ -89,7 +91,7 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
         resume();
       }
     }
-    async function ask(value, aloud, simpler = false, inputSource) {
+    async function ask(value, {aloud=false,simpler=false,inputSource,voiceDialect,dialectSource} = {}) {
       followupUntil = 0;
       const current = settings.current;
       const selectedText = window.getSelection()?.toString().trim();
@@ -117,7 +119,8 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       setBusy(true);
       setMessage('我看看这段是怎么讲的。');
       const result = await explainPassage({...payload,question:simpler ? '请把上一条回答再解释简单一点' : payload.question,
-        mode:simpler ? 'simpler' : payload.mode,history:recentVoiceHistory(conversation)},
+        mode:simpler ? 'simpler' : payload.mode,history:recentVoiceHistory(conversation),
+        voiceDialect:simpler ? lastVoice : voiceDialect},
         {signal:controller.signal});
       if (disposed || controller.signal.aborted) return;
       request = undefined;
@@ -125,11 +128,16 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
       if (result.status !== 'ok') {setMessage(result.message);resume();return;}
       const valueToRead = [result.plain,result.contextual].filter(Boolean).join('\n');
       lastQuestion = payload;
+      lastVoice = result.voiceDialect;
+      const dialect = result.voiceDialect || 'mandarin';
+      const useCloud = Boolean((aloud || inputSource) && result.voiceDialect &&
+        (dialect === 'mandarin' ? inputSource : result.spoken));
       conversation = [...conversation,{question:simpler ? '再简单一点' : value,answer:valueToRead,
-        sources:result.dialectSources || [],inputSource}];
+        sources:result.dialectSources || [],inputSource,dialectSource,dialect,spoken:result.spoken}];
+      setAutoNarration(useCloud);
       setTurns(conversation);
       setMessage('');
-      if (aloud) play(valueToRead,true);
+      if (aloud && dialect === 'mandarin' && !useCloud) play(valueToRead,true);
       else resume();
     }
     engine.current = createRecognizer({
@@ -145,7 +153,7 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
           setMessage('我在。你想问哪一段？');
           return;
         }
-        void ask(question ?? transcript,true);
+        void ask(question ?? transcript,{aloud:true,voiceDialect:'auto'});
       },
       onError:(message,code)=>{
         if (!enabled || code === 'no-speech') return;
@@ -178,7 +186,7 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
         setOpen(false);
         start();
       },
-      ask, play, stop, simpler() {void ask('',true,true);}, stopSpeech() {
+      ask, play, stop, simpler() {void ask('',{aloud:true,simpler:true});}, stopSpeech() {
         speaker?.stop();
         speaker = pendingSpeech = undefined;
         setSpeaking(false);
@@ -204,9 +212,16 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
     const question = input.trim();
     if (!question || busy) return;
     setInput('');
-    setTranscribed(false);
-    void actions.current?.ask(question,false,false,transcribed ? speechSources.asr : undefined);
+    setTranscribed(null);
+    void actions.current?.ask(question,transcribed ? {
+      inputSource:speechSources.asr,
+      voiceDialect:replyDialect === 'unknown' ? 'auto' : replyDialect,
+      dialectSource:transcribed.dialectMethod === 'audio' && replyDialect === transcribed.dialect
+        ? speechSources.audio : undefined,
+    } : undefined);
   }
+  const latest = turns.at(-1);
+  const dialectReply = latest && latest.dialect !== 'mandarin';
 
   return <aside className="reading-voice" aria-label="刘看山阅读助手">
     {open && <section id="reading-voice-panel" className="reading-voice-panel" aria-label="明白 AI 语音问答">
@@ -229,7 +244,9 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
             {(turn.sources.length > 0 || turn.inputSource) && <details className="reading-voice-sources">
               <summary>查看来源</summary>
               <p>答复由 AI 结合文章生成。</p>
+              {turn.spoken && <p>语音方言 {replyDialects[turn.dialect]}，文字为普通话。</p>}
               {turn.inputSource && <p>语音转写 <a href={turn.inputSource.url} target="_blank" rel="noreferrer">{turn.inputSource.publisher}</a></p>}
+              {turn.dialectSource && <p>方言判断 <a href={turn.dialectSource.url} target="_blank" rel="noreferrer">{turn.dialectSource.publisher}</a></p>}
               {turn.sources.map(source=><p key={source.url}>
                 方言参考 <a href={source.url} target="_blank" rel="noreferrer">{source.variety}「{source.term}」 · {source.publisher}</a>
               </p>)}
@@ -239,21 +256,36 @@ export default function ReadingVoice({text, selection, visibleParagraph, rate, o
         {message && <p className="reading-voice-hint" role="status">{message}</p>}
       </div>}
       {turns.length > 0 && <div className="reading-voice-actions">
-        <button type="button" onClick={()=>speaking
+        {!dialectReply && <button type="button" onClick={()=>speaking
           ? actions.current?.stopSpeech() : actions.current?.play(turns.at(-1).answer)}>{speaking ? '停止朗读' : '朗读回答'}</button>
+        }
         <button type="button" onClick={()=>actions.current?.simpler()}>再简单一点</button>
       </div>}
       {audioNote && <p className="reading-voice-hint" role="status">{audioNote}</p>}
-      {cloud && !busy && turns.length > 0 && <CloudNarration key={turns.length} answer={turns.at(-1).answer}
-        onStart={()=>{actions.current?.stop();onAudioStart?.();}}/>}
-      {cloud && !busy && <CloudReadingSpeech onTranscript={value=>{
-        setInput(wakeQuestion(value) ?? value);
-        setTranscribed(true);
+      {dialectReply && !latest.spoken && <p className="reading-voice-hint">暂未生成{replyDialects[latest.dialect]}语音，可先阅读文字。</p>}
+      {dialectReply && latest.spoken && !cloud && <p className="reading-voice-hint">当前语音服务不可用，可先阅读文字。</p>}
+      {cloud && !busy && latest && (!dialectReply || latest.spoken) &&
+        <CloudNarration key={turns.length} dialect={latest.dialect} answer={latest.spoken || latest.answer} auto={autoNarration}
+          onStart={()=>{setAutoNarration(false);actions.current?.stop();onAudioStart?.();}}/>}
+      {cloud && !busy && <CloudReadingSpeech onTranscript={result=>{
+        setInput(wakeQuestion(result.transcript) ?? result.transcript);
+        setTranscribed(result);
+        setReplyDialect(replyDialects[result.dialect] ? result.dialect : 'unknown');
       }}
         onStart={()=>{actions.current?.stop();onAudioStart?.();}}/>}
+      {transcribed && <div className="reading-voice-cloud">
+        <label>回复语音 <select value={replyDialect} onChange={event=>setReplyDialect(event.target.value)}>
+          <option value="unknown">未能确定，可手动选择</option>
+          {Object.entries(replyDialects).map(([code,label])=><option key={code} value={code}>{label}</option>)}
+        </select></label>
+        {transcribed.dialectMethod === 'audio' && <p className="reading-voice-hint">
+          方言判断 <a href={speechSources.audio.url} target="_blank" rel="noreferrer">{speechSources.audio.publisher}</a>
+        </p>}
+        {transcribed.dialectMethod === 'lexicon' && <p className="reading-voice-hint">根据用词推测，可手动纠正。</p>}
+      </div>}
       <form onSubmit={submit}>
         <input aria-label="向明白 AI 提问" placeholder="也可以打字提问" maxLength={300}
-          value={input} onChange={event=>{setInput(event.target.value);if (!event.target.value.trim()) setTranscribed(false);}}/>
+          value={input} onChange={event=>{setInput(event.target.value);if (!event.target.value.trim()) setTranscribed(null);}}/>
         <button disabled={busy || !input.trim()}>提问</button>
       </form>
     </section>}

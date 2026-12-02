@@ -10,11 +10,13 @@ A reading workspace built around the original text. Switch between the original 
 
 阅读时可点右侧「问明白 AI」，手动开启语音唤醒，再说「明白 AI，给我解释一下缓存是什么意思」。上下滑动气泡可查看本次阅读的历史，追问时会使用最近四轮问答。设备语音可用时自动朗读，也可点「云端中文朗读」。切到后台、离开阅读页或收起助手会停止监听。
 
-While reading, open the side assistant and enable voice wake-up. Say “明白 AI” followed by a question. Scroll through the bubbles for this reading session. Follow-ups use up to four previous exchanges. The device reads aloud when supported, with on-demand cloud Mandarin narration also available. Listening stops when the page is hidden, you leave the article or you close the assistant.
+While reading, open the side assistant and enable voice wake-up. Say “明白 AI” followed by a question. Scroll through the bubbles for this reading session. Follow-ups use up to four previous exchanges. Listening stops when the page is hidden, you leave the article or you close the assistant.
 
 「方言录音」支持阿里云 Qwen ASR 的普通话、粤语、四川话、闽南话和吴语识别。每次录音最长 12 秒，只有点「发送转写」才上传，确认转写后再提问。云端语音使用阿里云百炼配置，语音服务可通过 `READER_SPEECH_BASE_URL` 和 `READER_SPEECH_API_KEY` 单独配置。
 
-Dialect recordings use Alibaba Cloud Qwen ASR for Mandarin, Cantonese, Sichuanese, Minnan and Wu. Each recording is at most 12 seconds and is sent only after selecting transcribe. You can edit the transcript before asking. Cloud speech uses Model Studio configuration and can be configured separately with the speech environment variables.
+气泡显示普通话文字，已确认的方言用于语音回答。/ Bubbles display written Mandarin and speak in the confirmed dialect. [语音框架 / Voice framework](docs/VOICE-FRAMEWORK.md)
+
+Dialect recordings use Alibaba Cloud Qwen ASR for Mandarin, Cantonese, Sichuanese, Minnan and Wu. Each recording is at most 12 seconds and is sent only after selecting transcribe. You can edit its transcript and confirm the reply dialect before asking. Cloud speech uses Model Studio configuration and can be configured separately with the speech environment variables.
 
 方言参考采用少量人工核对的释义提示，命中词条时，回答气泡的「查看来源」直接链接到词条。出处由应用提供。转写和朗读分别标注服务来源。/ A small reviewed glossary helps interpret dialect questions. Matched entries link to their sources under each answer. Speech providers are credited separately.
 

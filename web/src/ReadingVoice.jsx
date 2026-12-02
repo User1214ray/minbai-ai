@@ -2,9 +2,12 @@ import React, {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {MascotAvatar} from './Mascot.jsx';
 import ScreenAnnotation from './ScreenAnnotation.jsx';
 import {needsScreenTarget} from './screenAnnotation.js';
+import {loadCapabilities} from './capabilities.js';
 import {explainPassage} from './readerApi.js';
 import {paragraphReadingContext,readingVoiceContext,recentVoiceHistory,wakeQuestion} from './readingVoice.js';
 import {createRecognizer} from './speech.js';
+import CloudReadingSpeech, {CloudNarration} from './CloudReadingSpeech.jsx';
+import {UNKNOWN, dialectName, methodNote, providerSource, replyVoiceOptions} from './speechConfig.js';
 import {readAloud,sourceParagraphs} from './workspace.js';
 import './reading-voice.css';
 
@@ -12,7 +15,11 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
   const [open,setOpen] = useState(false);
   const [mic,setMic] = useState('off');
   const [available,setAvailable] = useState(false);
+  const [speech,setSpeech] = useState(null);
   const [input,setInput] = useState('');
+  const [transcribed,setTranscribed] = useState(null);
+  const [replyDialect,setReplyDialect] = useState(UNKNOWN);
+  const [narration,setNarration] = useState(null);
   const [message,setMessage] = useState('');
   const [turns,setTurns] = useState([]);
   const [review,setReview] = useState(false);
@@ -28,6 +35,12 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
   const inputRef = useRef(null);
   const log = useRef(null);
   const follow = useRef(true);
+  const cloudStop = useRef(null);
+  const recorderReset = useRef(null);
+  const cloud = speech?.available === true ? speech : null;
+  const speechRef = useRef(speech);
+  speechRef.current = speech;
+  const voiceOptions = replyVoiceOptions(speech);
   const paragraphs = useMemo(()=>sourceParagraphs(text),[text]);
   useLayoutEffect(()=>{
     if (open && log.current && follow.current) log.current.scrollTop=log.current.scrollHeight;
@@ -35,6 +48,11 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
   useLayoutEffect(()=>{
     if (open) (review ? inputRef.current : panel.current)?.focus({preventScroll:true});
   },[open,review]);
+  useEffect(()=>{
+    let alive = true;
+    loadCapabilities().then(result=>{if (alive) setSpeech(result?.speech || null);});
+    return ()=>{alive = false;};
+  },[]);
   useEffect(()=>{
     if (!paragraphRequest) return;
     void actions.current?.ask('解释本段',false,false,paragraphRequest.number);
@@ -45,8 +63,9 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
 
   useEffect(() => {
     let enabled = false, active = false, disposed = false, reviewing = false;
-    let started = 0, followupUntil = 0, timer, request, speaker, pendingSpeech, lastQuestion;
+    let started = 0, followupUntil = 0, timer, request, speaker, pendingSpeech, lastQuestion, lastVoice;
     let conversation = [];
+    function releaseCloud() {cloudStop.current?.release();}
     function stop() {
       enabled = false;
       reviewing = false;
@@ -57,6 +76,8 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
       if (active) engine.current?.abort();
       speaker?.stop();
       speaker = undefined;
+      recorderReset.current?.();
+      releaseCloud();
       if (!disposed) {setMic('off');setBusy(false);setSpeaking(false);setReview(false);}
     }
     function resume() {
@@ -80,6 +101,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
       }
       settings.current.onAudioStart?.();
       setAudioNote('');
+      releaseCloud();
       speaker?.stop();
       const result = readAloud(value,{rate:settings.current.rate,onEnd:note=>{
         speaker = undefined;
@@ -96,11 +118,12 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         resume();
       }
     }
-    async function ask(value,aloud,simpler = false,paragraph) {
+    async function ask(value,aloud,simpler = false,paragraph,extra = {}) {
       followupUntil = 0;
       reviewing = false;
       setReview(false);
       const current = settings.current;
+      const article = current.text;
       const screenQuestion = wakeQuestion(value) ?? value;
       if (!paragraph && !simpler && needsScreenTarget(screenQuestion)) {
         markScreen(screenQuestion,aloud);
@@ -127,15 +150,19 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
       if (active) engine.current.abort();
       speaker?.stop();
       speaker = undefined;
+      recorderReset.current?.();
+      releaseCloud();
       setSpeaking(false);
       setBusy(true);
       setMessage('我看看这段是怎么讲的。');
+      const voiceDialect = simpler ? lastVoice : extra.voiceDialect;
       const result = await explainPassage({...payload,mode:simpler ? 'simpler' : payload.mode,
         question:simpler ? '把上一条再解释简单一点。' : payload.question,
-        history:recentVoiceHistory(conversation)},
+        history:recentVoiceHistory(conversation),voiceDialect},
         {signal:controller.signal});
-      if (disposed || controller.signal.aborted) return;
+      if (disposed || controller.signal.aborted || request !== controller) return;
       request = undefined;
+      if (settings.current.text !== article) return;
       setBusy(false);
       if (result.status !== 'ok') {
         setMessage(result.message);
@@ -145,10 +172,21 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
       }
       const valueToRead = [result.plain,result.contextual].filter(Boolean).join('\n');
       lastQuestion = payload;
+      lastVoice = result.voiceDialect;
+      const dialect = result.voiceDialect || 'mandarin';
       append({kind:'text',question:simpler ? '再简单一点' : paragraph ? '解释第 '+paragraph+' 段' : screenQuestion,
-        plain:result.plain,detail:result.contextual,example:result.example,source:payload.focus,answer:valueToRead});
+        plain:result.plain,detail:result.contextual,example:result.example,source:payload.focus,answer:valueToRead,
+        dialect,spoken:result.spoken,spokenCheck:result.spokenCheck,sources:result.dialectSources || [],
+        inputSource:extra.inputSource,dialectSource:extra.dialectSource,inputMethod:extra.inputMethod});
       setMessage('');
-      if (aloud) play(valueToRead,true);
+      const wantsAudio = Boolean(aloud || extra.inputSource);
+      if (dialect !== 'mandarin' && result.spoken) {
+        setNarration({dialect,text:result.spoken,auto:wantsAudio,serial:conversation.length});
+        resume();
+      } else if (dialect !== 'mandarin') {
+        if (wantsAudio) setAudioNote('没有生成可靠的'+dialectName(speechRef.current,dialect)+'口语稿，回答仍可在上方阅读，或选择普通话朗读。');
+        resume();
+      } else if (aloud) play(valueToRead,true);
       else resume();
     }
     function append(turn) {
@@ -174,6 +212,8 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         reviewing = true;
         followupUntil = 0;
         setInput(Array.from(value).slice(0,300).join(''));
+        setTranscribed(null);
+        setReplyDialect(UNKNOWN);
         setReview(true);
         setOpen(true);
         setMic('review');
@@ -218,22 +258,42 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         start();
       },
       ask, play, stop, markScreen,
-      submit(value) {void ask(value,reviewing);},
-      discard() {reviewing=false;setReview(false);setInput('');setMessage('');resume();},
+      submit(value,extra) {void ask(value,reviewing,false,undefined,extra);},
+      discard() {reviewing=false;setReview(false);setInput('');setTranscribed(null);setReplyDialect(UNKNOWN);setMessage('');resume();},
       simpler() {void ask('',false,true);},
       acceptScreen(result,screen) {
         lastQuestion = undefined;
         const reply=[result.plain,result.contextual,result.uncertainty].filter(Boolean).join('\n');
         append({kind:'screen',question:screen.question,plain:result.plain,
           detail:[result.contextual,result.uncertainty].filter(Boolean).join('\n'),
-          source:result.transcript,answer:reply});
+          source:result.transcript,answer:reply,dialect:'mandarin'});
         if (screen.aloud) play(reply,true);
       },
       stopSpeech() {
         speaker?.stop();
         speaker = pendingSpeech = undefined;
+        cloudStop.current?.pause();
         setSpeaking(false);
         resume();
+      },
+      resetConversation() {
+        stop();
+        conversation = [];
+        lastQuestion = lastVoice = undefined;
+        setTurns([]);setMessage('');setInput('');setTranscribed(null);
+        setReplyDialect(UNKNOWN);setNarration(null);setAudioNote('');
+      },
+      narrate(next) {releaseCloud();setNarration(next);},
+      cloudStarting() {
+        // 播报开始时先释放麦克风与本地朗读，但不要停掉正在播放的云端音频。
+        enabled = false;
+        clearTimeout(timer);
+        if (active) engine.current.abort();
+        speaker?.stop();
+        speaker = pendingSpeech = undefined;
+        setSpeaking(false);
+        setMic('off');
+        settings.current.onAudioStart?.();
       },
     };
     function hidden() {if (document.hidden) stop();}
@@ -252,13 +312,27 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
       window.removeEventListener('reading-all-stop',stopAll);
     };
   }, []);
+  // 换文章：停掉一切进行中的语音、播放与请求，清空本篇问答。
+  const firstText = useRef(text);
+  useEffect(()=>{
+    if (firstText.current === text) return;
+    firstText.current = text;
+    actions.current?.resetConversation();
+  },[text]);
 
   function submit(event) {
     event.preventDefault();
     const question = input.trim();
     if (!question || busy) return;
+    const extra = transcribed ? {
+      inputSource:providerSource(speech,'asr'),
+      inputMethod:transcribed.dialectMethod,
+      dialectSource:transcribed.dialectMethod === 'audio' && replyDialect === transcribed.dialect
+        ? providerSource(speech,'dialectId') : undefined,
+    } : {};
     setInput('');
-    actions.current?.submit(question);
+    setTranscribed(null);
+    actions.current?.submit(question,{...extra,voiceDialect:replyDialect === UNKNOWN ? undefined : replyDialect});
   }
   function dismiss() {
     actions.current?.stop();
@@ -267,6 +341,9 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
     launcher.current?.focus({preventScroll:true});
   }
   const latest = turns.at(-1);
+  const dialectReply = latest && latest.dialect !== 'mandarin';
+  const speakInMandarin = () => actions.current?.narrate({dialect:'mandarin',text:latest.answer,auto:false,serial:turns.length});
+  const narrationVisible = cloud && !busy && narration;
 
   return <aside className="reading-voice" aria-label="刘看山阅读助手">
     {screen && <ScreenAnnotation article={screenArticle} question={screen.question}
@@ -302,16 +379,53 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
             {turn.detail && <details><summary>多了解一点</summary><p>{turn.detail}</p></details>}
             {turn.example && <details><summary>看例子</summary><p>{turn.example}</p></details>}
             {turn.source && <details><summary>{turn.kind==='screen' ? '看识别的图中文字' : '看原文'}</summary><p>{turn.source}</p></details>}
+            {turn.sources.length > 0 || turn.inputSource || turn.spoken ? <details className="reading-voice-sources">
+              <summary>查看来源</summary>
+              <p>答复由 AI 结合文章生成。</p>
+              {turn.spoken && <p>语音方言 {dialectName(speech,turn.dialect)}，文字为普通话。</p>}
+              {turn.inputSource && <p>语音转写 <a href={turn.inputSource.url} target="_blank" rel="noreferrer">{turn.inputSource.publisher}</a></p>}
+              {turn.dialectSource && <p>方言判断 <a href={turn.dialectSource.url} target="_blank" rel="noreferrer">{turn.dialectSource.publisher}</a></p>}
+              {turn.inputMethod === 'lexicon' && <p>方言按用词推测，可手动纠正。</p>}
+              {turn.sources.map(source=><p key={source.url}>
+                方言参考 <a href={source.url} target="_blank" rel="noreferrer">{source.variety}「{source.term}」 · {source.publisher}</a>
+              </p>)}
+            </details> : null}
           </div>
         </div>)}
       </div>}
       {message && <p role="status" className="reading-voice-hint">{message}</p>}
-      {latest && <div className="reading-voice-actions">
+      {latest && !narrationVisible && <div className="reading-voice-actions">
         <button type="button" onClick={()=>speaking
           ? actions.current?.stopSpeech() : actions.current?.play(latest.answer)}>{speaking ? '停止朗读' : '朗读回答'}</button>
         {latest.kind==='text' && <button type="button" disabled={busy} onClick={()=>actions.current?.simpler()}>再简单一点</button>}
+        {cloud && (dialectReply || audioNote) && <button type="button" onClick={speakInMandarin}>用普通话朗读回答</button>}
+        {cloud && !dialectReply && !audioNote && <button type="button" onClick={speakInMandarin}>云端中文朗读</button>}
+      </div>}
+      {narrationVisible && <div className="reading-voice-actions">
+        {latest.kind==='text' && <button type="button" disabled={busy} onClick={()=>actions.current?.simpler()}>再简单一点</button>}
+        {narration.dialect !== 'mandarin' && <button type="button" onClick={speakInMandarin}>用普通话朗读回答</button>}
       </div>}
       {audioNote && <p role="status" className="reading-voice-hint">{audioNote}</p>}
+      {dialectReply && !latest.spoken && !narrationVisible && <p role="status" className="reading-voice-hint">暂未生成{dialectName(speech,latest.dialect)}语音，可先阅读文字。</p>}
+      {narrationVisible && <CloudNarration key={narration.serial+':'+narration.dialect} speech={speech}
+        dialect={narration.dialect} text={narration.text} auto={narration.auto}
+        controlRef={cloudStop} onStart={()=>actions.current?.cloudStarting()} onEnd={()=>{}}/>}
+      {cloud && !busy && <CloudReadingSpeech speech={speech} controlRef={recorderReset}
+        onTranscript={result=>{
+          setInput(wakeQuestion(result.transcript) ?? result.transcript);
+          setTranscribed(result);
+          setReplyDialect(voiceOptions.some(option=>option.value===result.dialect) ? result.dialect : UNKNOWN);
+        }}
+        onStart={()=>{actions.current?.stop();onAudioStart?.();}}/>}
+      {review && <div className="reading-voice-cloud">
+        <label>回复语音 <select aria-label="回复语音" value={replyDialect} onChange={event=>setReplyDialect(event.target.value)}>
+          {voiceOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
+        </select></label>
+        <p className="reading-voice-hint">{transcribed ? methodNote(transcribed.dialectMethod) ||
+          (transcribed.dialectMethod === 'selected' ? '按你选择的方言转写。' : '') ||
+          (transcribed.dialectMethod === 'unknown' ? (transcribed.note || '没能确定是哪种话，可以手动选择。') : '')
+          : '浏览器唤醒只提供文字，不判断口音。要用方言回答，请在上方选择，或使用方言录音。'}</p>
+      </div>}
       <form onSubmit={submit}>
         <input ref={inputRef} aria-label="向明白 AI 提问" placeholder="在这里打字提问" maxLength={300}
           value={input} onChange={event=>setInput(event.target.value)}/>

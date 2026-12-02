@@ -25,7 +25,7 @@ export function recentVoiceHistory(turns) {
 export function readingVoiceContext(question, {selection, text, paragraph, previous}) {
   const clean = question.trim().replace(/[？?。！!]+$/u,'');
   const term = clean.replace(/^(?:请)?(?:给我|帮我)?(?:解释一下|解释|说说|讲讲)?\s*[:：]?\s*/u,'')
-    .replace(/(?:是)?什么意思$|是什么$|怎么理解$/u,'').trim();
+    .replace(/(?:是)?什么意思$|是啥(?:意思)?$|[是係]乜嘢$|(?:是|係)?啥物事$|是什么$|怎么理解$/u,'').trim();
   const relative = !term || /^(?:这|那)(?:个|段|句|句话|段话|部分|里|一段|一句)?$/u.test(term);
   const lines = sourceParagraphs(text);
   const current = lines[paragraph-1] || '';

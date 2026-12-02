@@ -88,7 +88,9 @@ React 保存当前文章、选区和阅读状态。文件在浏览器解码，�
 
 React holds the article and selection in memory. Local file import supports UTF-8 plain text up to 256 KiB and 20,000 Unicode code points. Explicit model calls send selected text, bounded context and an optional domain. Voice-assistant follow-ups include up to four recent text exchanges. Simplification sends one batch at a time. Speech recognition is supplied by the browser and may use its vendor's cloud service; this service accepts no audio upload. A screenshot is sent once, only after explicit confirmation, and is not stored.
 
-FastAPI 分别提供解释、来源、指令和截图接口。解释没有服务端历史；来源模块只缓存公开查询结果。服务不提供用户资料或音频上传端点。 / FastAPI exposes explanation, source, command and screen endpoints. Explanations have no server history. The source adapter caches public lookup results. There is no profile store or audio upload endpoint.
+FastAPI 分别提供解释、来源、指令和截图接口。解释没有服务端历史；来源模块只缓存公开查询结果。语音转写仅在用户点「发送转写」后上传最长 12 秒的 16 kHz 单声道 WAV；方言判断用同一段已提交的录音；云端朗读只发送要朗读的文字。服务端按单一注册表发布能力，校验音频格式与供应商域名，错误在文字层可独立恢复。 / FastAPI exposes explanation, source, command and screen endpoints. Explanations have no server history. A recording is uploaded only after the reader presses “发送转写”; cloud synthesis sends only the text to read. The server validates WAV structure and provider hosts, and published capabilities come from one registry.
+
+方言资料、音色、导入流程、测试与待验项见 [方言支持矩阵](docs/DIALECT-COVERAGE-MATRIX.md) · [来源与授权台账](docs/SPEECH-SOURCE-LEDGER.md) · [词库导入](docs/LEXICON-IMPORT.md) · [语音框架集成](docs/VOICE-FRAMEWORK-INTEGRATION.md)。 / See the dialect matrix, source ledger, import guide and integration notes linked above.
 
 ## 测试 / Tests
 
@@ -101,7 +103,9 @@ cd ../server
 .\.venv\Scripts\python -m pytest -q
 ```
 
-服务启动后，在 `web` 运行 `npx playwright install chromium` 和 `npm run test:browser`，再运行 `node tests/assist-browser.mjs` 验证语音指令、截图确认和全部停止，运行 `node tests/mascot3d.mjs` 验证 3D 形象的加载、动效、减少动效与降级。可用 `CHROMIUM_EXECUTABLE` 指向已安装的 Chromium，可用 `READER_TEST_URL` 指定测试服务。 / With the service running, run the browser suites in `web`. An installed Chromium executable or an alternative service URL can be supplied via the corresponding environment variable.
+服务启动后，在 `web` 运行 `npx playwright install chromium` 和 `npm run test:browser`，再运行 `node tests/assist-browser.mjs`、`node tests/reading-voice-browser.mjs`、`node tests/screen-annotation-browser.mjs`、`node tests/accessibility-browser.mjs` 验证语音指令、方言录音与云端朗读、截图确认和全部停止，运行 `node tests/mascot3d.mjs` 验证 3D 形象的加载、动效、减少动效与降级。可用 `CHROMIUM_EXECUTABLE` 指向已安装的 Chromium，可用 `READER_TEST_URL` 指定测试服务。 / With the service running, run the browser suites in `web`.
+
+方言集成后的浏览器回归尚未在服务端运行；执行顺序与已通过/待验清单见 [集成说明](docs/VOICE-FRAMEWORK-INTEGRATION.md)。延迟测量工具为 `server/tools/measure_latency.py`，默认 dry-run，真实调用需显式确认授权。 / Post-integration browser regression is still pending; see the integration notes. The latency tool defaults to dry-run and requires explicit consent confirmation for live calls. An installed Chromium executable or an alternative service URL can be supplied via the corresponding environment variable.
 
 ## 刘看山 3D 形象 / Mascot model
 

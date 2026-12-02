@@ -1,0 +1,208 @@
+{
+  "version": "1.1.0",
+  "updated": "2026-12-02",
+  "statusValues": {
+    "verified": "有达标证据，可用于上线",
+    "prototype": "原型跑通，样本极少，未达上线门槛",
+    "pending": "待验证：供应商文档声明支持，但本项目尚无达标样本",
+    "link-only": "仅保留引用链接，未导入数据",
+    "not-available": "待接入：本项目尚未提供该能力或资料",
+    "unsupported": "不支持",
+    "not-applicable": "不适用"
+  },
+  "evidence": {
+    "qwen3-asr-flash": "2026-12-02 抓取官方文档：language 取值“zh：中文（普通话、四川话、闽南语、吴语）”“yue：粤语”；“若音频语种不确定，或包含多种语种……请勿指定该参数”；“当请求参数 language 已指定语种时，该值与所指定的参数一致”。OpenAI 兼容模式可用地域：华北2（北京）、新加坡。",
+    "qwen3-omni-flash": "2026-12-02 抓取官方文档：输入音频方言“四川话、上海话、粤语、闽南语、陕西话、南京话、天津话、北京话”；“仅支持流式输出”；Base64 编码后需小于 10MB；可用地域：华北2（北京）、新加坡。",
+    "qwen3-tts-flash": "2026-12-02 抓取官方音色列表（页面更新于 2026-11-30）：Cherry=中文（普通话），Rocky=中文（粤语），Eric=中文（四川话），Roy=中文（闽南语），Jada=中文（上海话）；另有 Dylan 北京话、Li 南京话、Marcus 陕西话、Peter 天津话、Sunny 四川话、Kiki 粤语未接入。"
+  },
+  "fallbackPolicy": {
+    "spoken-missing": "文字照常显示，不合成，不自动改用其他方言",
+    "voice-missing-or-failed": "先显示完整普通话文字，普通话播报由用户主动选择",
+    "dialect-unknown": "按普通话回答，并提示用户选择方言或改用方言录音"
+  },
+  "providers": {
+    "asr": {
+      "vendor": "阿里云百炼 / Alibaba Cloud Model Studio",
+      "model": "qwen3-asr-flash",
+      "sourceId": "qwen3-asr-flash",
+      "path": "/compatible-mode/v1/chat/completions"
+    },
+    "dialectId": {
+      "vendor": "阿里云百炼 / Alibaba Cloud Model Studio",
+      "model": "qwen3-omni-flash",
+      "sourceId": "qwen3-omni-flash",
+      "path": "/compatible-mode/v1/chat/completions"
+    },
+    "tts": {
+      "vendor": "阿里云百炼 / Alibaba Cloud Model Studio",
+      "model": "qwen3-tts-flash",
+      "sourceId": "qwen3-tts-flash",
+      "path": "/api/v1/services/aigc/multimodal-generation/generation",
+      "audioHosts": ["^dashscope-result-[a-z0-9-]+\\.oss-[a-z0-9-]+\\.aliyuncs\\.com$"]
+    }
+  },
+  "dialects": [
+    {
+      "id": "mandarin",
+      "name": "普通话",
+      "nameEn": "Mandarin",
+      "region": "全国通用；本项目只代表标准普通话，带地方口音的普通话不在验证范围内",
+      "regionEn": "Standard Mandarin only; Mandarin with regional accents is out of scope",
+      "variants": ["标准普通话"],
+      "aliases": ["普通话", "国语", "华语", "中文", "Mandarin", "Putonghua"],
+      "audioLabel": "mandarin（普通话）",
+      "fallback": "text",
+      "capabilities": {
+        "lexicon": {"status": "not-applicable"},
+        "asr": {"status": "pending", "language": "zh", "note": "供应商文档声明 zh 含普通话；本项目尚无真人样本"},
+        "dialectId": {"status": "pending"},
+        "spoken": {"status": "not-applicable", "note": "普通话文字即口语稿"},
+        "tts": {"status": "prototype", "voice": "Cherry", "note": "音色在官方列表中；合成样本通过，真人听审待做"}
+      }
+    },
+    {
+      "id": "yue",
+      "name": "粤语",
+      "nameEn": "Cantonese",
+      "region": "广东广府片区、中国香港、中国澳门；只代表已验证的广州话范围，勾漏片、邕浔片等未覆盖",
+      "regionEn": "Yuehai Yue (Guangzhou, Hong Kong China, Macao China); other Yue clusters are not covered",
+      "variants": ["广州话", "中国香港粤语", "中国澳门粤语"],
+      "aliases": ["粤语", "广东话", "广府话", "白话", "港式粤语", "Cantonese", "Yue"],
+      "audioLabel": "yue（粤语）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "link-only", "sourceIds": ["words.hk"]},
+        "asr": {"status": "prototype", "language": "yue", "note": "供应商单列 yue；原型 1 条合成样本通过"},
+        "dialectId": {"status": "prototype", "note": "供应商方言列表含粤语；原型样本极少"},
+        "spoken": {"status": "pending", "note": "大模型生成口语稿，母语者听审待做"},
+        "tts": {"status": "prototype", "voice": "Rocky", "note": "音色在官方列表中；原型有合成样例，真人听审待做"}
+      }
+    },
+    {
+      "id": "sichuan",
+      "name": "四川话",
+      "nameEn": "Sichuanese",
+      "region": "四川盆地成渝片区（成都、重庆等）；只代表成渝片，灌赤片等未覆盖",
+      "regionEn": "Chengdu–Chongqing cluster of Southwestern Mandarin; Guanchi cluster not covered",
+      "variants": ["成都话", "重庆话"],
+      "aliases": ["四川话", "川渝话", "川普", "四川方言", "重庆话", "成都话", "Sichuanese", "Sichuanhua"],
+      "audioLabel": "sichuan（四川话）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "link-only", "sourceIds": ["wiktionary"]},
+        "asr": {"status": "pending", "language": "zh", "note": "供应商文档声明 zh 含四川话；手选时指定 zh；无样本"},
+        "dialectId": {"status": "pending", "note": "供应商方言列表含四川话；无样本"},
+        "spoken": {"status": "pending"},
+        "tts": {"status": "pending", "voice": "Eric", "note": "音色在官方列表中；未试听"}
+      }
+    },
+    {
+      "id": "hokkien",
+      "name": "闽南语",
+      "nameEn": "Minnan / Hokkien",
+      "region": "福建南部泉州、漳州、厦门及中国台湾；只代表泉漳片，潮汕片、海南话等未覆盖",
+      "regionEn": "Quanzhou–Zhangzhou variety (Xiamen, Taiwan China); Teochew and Hainanese not covered",
+      "variants": ["泉州话", "漳州话", "厦门话", "台湾话"],
+      "aliases": ["闽南语", "闽南话", "台语", "台湾话", "福建话", "泉漳话", "Hokkien", "Minnan", "Taiwanese"],
+      "audioLabel": "hokkien（闽南语）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "link-only", "sourceIds": ["sutian.moe.edu.tw"]},
+        "asr": {"status": "pending", "language": "zh", "note": "供应商文档声明 zh 含闽南语；手选时指定 zh；无样本"},
+        "dialectId": {"status": "pending", "note": "供应商方言列表含闽南语；无样本"},
+        "spoken": {"status": "pending"},
+        "tts": {"status": "pending", "voice": "Roy", "note": "音色在官方列表中；未试听"}
+      }
+    },
+    {
+      "id": "wuu",
+      "name": "上海话",
+      "nameEn": "Shanghainese",
+      "region": "上海市区；只代表已验证的上海市区话，北部吴语其他地点未覆盖",
+      "regionEn": "Urban Shanghainese only; other Northern Wu varieties are not covered",
+      "variants": ["上海市区话"],
+      "aliases": ["上海话", "沪语", "上海闲话", "上海方言", "Shanghainese", "Shanghaihua"],
+      "audioLabel": "wuu（可明确识别的上海话）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "link-only", "sourceIds": ["wiktionary"]},
+        "asr": {"status": "pending", "language": "zh", "note": "供应商文档只写 zh 含吴语，未单列上海话；原型中曾需手选"},
+        "dialectId": {"status": "pending", "note": "供应商方言列表含上海话；原型中曾需手选"},
+        "spoken": {"status": "pending"},
+        "tts": {"status": "pending", "voice": "Jada", "note": "音色在官方列表中；未试听"}
+      }
+    },
+    {
+      "id": "beijing",
+      "name": "北京话",
+      "nameEn": "Beijing dialect",
+      "region": "北京市区；待接入",
+      "regionEn": "Beijing; not integrated",
+      "variants": [],
+      "aliases": ["北京话", "京片子", "Beijinghua"],
+      "audioLabel": "beijing（北京话）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "not-available"},
+        "asr": {"status": "not-available", "note": "供应商 zh 说明未单列北京话"},
+        "dialectId": {"status": "not-available", "note": "供应商方言列表含北京话，但本项目的识别提示词未纳入"},
+        "spoken": {"status": "not-available"},
+        "tts": {"status": "not-available", "voice": "Dylan", "note": "供应商音色 Dylan，待接入"}
+      }
+    },
+    {
+      "id": "shaanxi",
+      "name": "陕西话",
+      "nameEn": "Shaanxi dialect",
+      "region": "陕西关中一带；待接入",
+      "regionEn": "Guanzhong, Shaanxi; not integrated",
+      "variants": [],
+      "aliases": ["陕西话", "关中话", "秦腔口音"],
+      "audioLabel": "shaanxi（陕西话）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "not-available"},
+        "asr": {"status": "not-available", "note": "供应商 zh 说明未单列陕西话"},
+        "dialectId": {"status": "not-available", "note": "供应商方言列表含陕西话，但本项目的识别提示词未纳入"},
+        "spoken": {"status": "not-available"},
+        "tts": {"status": "not-available", "voice": "Marcus", "note": "供应商音色 Marcus，待接入"}
+      }
+    },
+    {
+      "id": "nanjing",
+      "name": "南京话",
+      "nameEn": "Nanjing dialect",
+      "region": "江苏南京市区；待接入",
+      "regionEn": "Nanjing, Jiangsu; not integrated",
+      "variants": [],
+      "aliases": ["南京话", "南京白话"],
+      "audioLabel": "nanjing（南京话）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "not-available"},
+        "asr": {"status": "not-available", "note": "供应商 zh 说明未单列南京话"},
+        "dialectId": {"status": "not-available", "note": "供应商方言列表含南京话，但本项目的识别提示词未纳入"},
+        "spoken": {"status": "not-available"},
+        "tts": {"status": "not-available", "voice": "Li", "note": "供应商音色 Li，待接入"}
+      }
+    },
+    {
+      "id": "tianjin",
+      "name": "天津话",
+      "nameEn": "Tianjin dialect",
+      "region": "天津市区；待接入",
+      "regionEn": "Tianjin; not integrated",
+      "variants": [],
+      "aliases": ["天津话"],
+      "audioLabel": "tianjin（天津话）",
+      "fallback": "mandarin",
+      "capabilities": {
+        "lexicon": {"status": "not-available"},
+        "asr": {"status": "not-available", "note": "供应商 zh 说明未单列天津话"},
+        "dialectId": {"status": "not-available", "note": "供应商方言列表含天津话，但本项目的识别提示词未纳入"},
+        "spoken": {"status": "not-available"},
+        "tts": {"status": "not-available", "voice": "Peter", "note": "供应商音色 Peter，待接入"}
+      }
+    }
+  ]
+}

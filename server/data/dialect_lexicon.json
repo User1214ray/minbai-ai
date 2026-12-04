@@ -1,11 +1,88 @@
 {
-  "version": "1.0.0",
-  "updated": "2026-12-02",
+  "version": "1.1.0",
+  "updated": "2026-12-04",
   "note": "释义为本项目自写的短释，不镜像任何词典原文、例句或音频。词条只作为应用侧提示，不作为模型训练来源。",
   "entries": [
-    {"id": "yue-mat-je", "forms": ["乜嘢"], "dialect": "yue", "gloss": "什么", "sourceId": "words.hk", "url": "https://words.hk/zidin/%E4%B9%9C%E5%98%A2"},
-    {"id": "sichuan-lang-go", "forms": ["啷个", "啷個"], "dialect": "sichuan", "gloss": "可能在问怎么、什么或为什么，按句意判断", "sourceId": "wiktionary", "url": "https://en.wiktionary.org/wiki/%E5%95%B7%E5%80%8B"},
-    {"id": "hokkien-an-choa", "forms": ["按怎"], "dialect": "hokkien", "gloss": "怎么或怎样，常用来问原因或方式", "sourceId": "sutian.moe.edu.tw", "url": "https://sutian.moe.edu.tw/zh-hant/su/5022/"},
-    {"id": "wuu-sa-mih-zy", "forms": ["啥物事"], "dialect": "wuu", "gloss": "什么或什么东西", "sourceId": "wiktionary", "url": "https://en.wiktionary.org/wiki/%E5%95%A5%E7%89%A9%E4%BA%8B"}
+    {
+      "id": "yue-mat-je",
+      "forms": [
+        "乜嘢"
+      ],
+      "dialect": "yue",
+      "gloss": "什么",
+      "sourceId": "words.hk",
+      "url": "https://words.hk/zidin/%E4%B9%9C%E5%98%A2"
+    },
+    {
+      "id": "sichuan-lang-go",
+      "forms": [
+        "啷个",
+        "啷個"
+      ],
+      "dialect": "sichuan",
+      "gloss": "可能在问怎么、什么或为什么，按句意判断",
+      "sourceId": "wiktionary",
+      "url": "https://en.wiktionary.org/wiki/%E5%95%B7%E5%80%8B"
+    },
+    {
+      "id": "hokkien-an-choa",
+      "forms": [
+        "按怎"
+      ],
+      "dialect": "hokkien",
+      "gloss": "怎么或怎样，常用来问原因或方式",
+      "sourceId": "sutian.moe.edu.tw",
+      "url": "https://sutian.moe.edu.tw/zh-hant/su/5022/"
+    },
+    {
+      "id": "wuu-sa-mih-zy",
+      "forms": [
+        "啥物事"
+      ],
+      "dialect": "wuu",
+      "gloss": "什么或什么东西",
+      "sourceId": "wiktionary",
+      "url": "https://en.wiktionary.org/wiki/%E5%95%A5%E7%89%A9%E4%BA%8B"
+    },
+    {
+      "id": "beijing-beng",
+      "forms": [
+        "甭"
+      ],
+      "dialect": "beijing",
+      "gloss": "不用、别，北京口语的合音说法",
+      "sourceId": "wiktionary",
+      "url": "https://en.wiktionary.org/wiki/%E7%94%AD"
+    },
+    {
+      "id": "tianjin-ma",
+      "forms": [
+        "嘛"
+      ],
+      "dialect": "tianjin",
+      "gloss": "什么，常用来问事物或原因",
+      "sourceId": "wiktionary",
+      "url": "https://en.wiktionary.org/wiki/%E5%98%9B"
+    },
+    {
+      "id": "shaanxi-die",
+      "forms": [
+        "咥"
+      ],
+      "dialect": "shaanxi",
+      "gloss": "吃，关中口语常用说法",
+      "sourceId": "wiktionary",
+      "url": "https://en.wiktionary.org/wiki/%E5%92%A5"
+    },
+    {
+      "id": "shaanxi-liao",
+      "forms": [
+        "嫽"
+      ],
+      "dialect": "shaanxi",
+      "gloss": "好、漂亮，关中口语常用说法",
+      "sourceId": "wiktionary",
+      "url": "https://en.wiktionary.org/wiki/%E5%AB%BD"
+    }
   ]
 }

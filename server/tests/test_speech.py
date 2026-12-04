@@ -69,10 +69,11 @@ def test_registry_is_valid_and_publishes_the_same_view_to_the_browser():
     assert REGISTRY.resolve("上海话") == "wuu" and REGISTRY.resolve("klingon") is None
     speech = client.get("/api/v1/capabilities").json()["speech"]
     assert speech["version"] == REGISTRY.version and len(speech["dialects"]) == 9
-    assert speech["selectable"] == ["mandarin", "yue", "sichuan", "hokkien", "wuu"]
-    assert "beijing" not in speech["selectable"] and "beijing" not in speech["speakable"]
+    assert speech["selectable"] == ["mandarin", "yue", "sichuan", "hokkien", "wuu", "beijing", "shaanxi", "nanjing", "tianjin"]
+    assert speech["speakable"] == speech["selectable"]
     beijing = next(item for item in speech["dialects"] if item["id"] == "beijing")
-    assert {item["status"] for item in beijing["capabilities"].values()} == {"not-available"}
+    assert beijing["capabilities"]["tts"]["status"] == "pending" and beijing["voice"] == "Dylan"
+    assert beijing["capabilities"]["dialectId"]["status"] == "pending"
     assert "note" not in beijing["capabilities"]["tts"] and "audioHosts" not in speech["providers"]["tts"]
 
 
@@ -201,7 +202,7 @@ def test_manual_dialect_choice_wins_and_skips_the_audio_model(monkeypatch):
         assert result["transcript"] == "利息係乜嘢" and "note" not in result
     assert calls[-1]["asr_options"]["language"] == "zh" and calls[0]["asr_options"]["language"] == "yue"
     assert calls[0]["model"] == "qwen3-asr-flash"
-    assert client.post(path, json={"audio": AUDIO, "language": "beijing"}).status_code == 400
+    assert client.post(path, json={"audio": AUDIO, "language": "klingon"}).status_code == 400
 
 
 def test_direct_question_sends_wav_and_never_reuses_a_dialect(monkeypatch):
@@ -232,7 +233,7 @@ def test_direct_question_sends_wav_and_never_reuses_a_dialect(monkeypatch):
     assert "韶关" in payloads[1]["messages"][0]["content"][1]["text"]
     assert "韶关" not in payloads[2]["messages"][0]["content"][1]["text"]
     assert client.post(path, json={"audio": FAKE, "language": "auto"}).status_code == 400
-    assert client.post(path, json={"audio": AUDIO, "language": "beijing"}).status_code == 400
+    assert client.post(path, json={"audio": AUDIO, "language": "klingon"}).status_code == 400
     assert len(payloads) == 3
     assert not transcription_calls
 
@@ -284,7 +285,7 @@ def test_automatic_detection_uses_tag_then_audio_then_words_then_abstains(monkey
 
 
 @pytest.mark.parametrize("answer, expected", [("wuu", "wuu"), ("WUU。", "wuu"), ("可能是粤语", "unknown"),
-                                              ("beijing", "unknown"), ("", "unknown"), ({"status": "error"}, "unknown")])
+                                              ("klingon", "unknown"), ("", "unknown"), ({"status": "error"}, "unknown")])
 def test_dialect_model_output_outside_the_registered_labels_abstains(monkeypatch, answer, expected):
     dialect_model(monkeypatch, answer)
     assert speech_dialect_id.parse_label(answer) == expected
@@ -339,7 +340,7 @@ def test_synthesis_uses_registered_voices_and_rejects_unlisted_audio_hosts(monke
         assert seen[-1]["input"] == {"text": "你好", "voice": voice, "language_type": "Chinese"}
         assert seen[-1]["model"] == "qwen3-tts-flash"
     path = "/api/v1/reading-speech/synthesize"
-    assert client.post(path, json={"text": "你好", "dialect": "beijing"}).status_code == 400
+    assert client.post(path, json={"text": "你好", "dialect": "klingon"}).status_code == 400
     assert client.post(path, json={"text": "字" * 601}).status_code == 400
     assert client.post(path, json={"text": "   "}).status_code == 400
     for url in ("https://evil.example.com/a.wav", "http://dashscope-result-bj.oss-cn-beijing.aliyuncs.com.evil.com/a.wav",
@@ -347,6 +348,16 @@ def test_synthesis_uses_registered_voices_and_rejects_unlisted_audio_hosts(monke
         assert speech_tts.approved_audio_url(url) == ""
     assert speech_tts.approved_audio_url("http://dashscope-result-sh.oss-cn-shanghai.aliyuncs.com/1.wav") == \
         "https://dashscope-result-sh.oss-cn-shanghai.aliyuncs.com/1.wav"
+
+
+def test_newly_imported_dialects_use_their_registered_voices(monkeypatch):
+    main.speech_windows.clear()
+    seen = asr(monkeypatch)
+    voices = {"beijing": "Dylan", "shaanxi": "Marcus", "nanjing": "Li", "tianjin": "Peter"}
+    for dialect, voice in voices.items():
+        result = client.post("/api/v1/reading-speech/synthesize",
+                             json={"text": "你好", "dialect": dialect}).json()
+        assert result["voice"] == voice and seen[-1]["input"]["voice"] == voice
 
 
 def test_audio_download_checks_every_redirect_hop(monkeypatch):
@@ -408,6 +419,7 @@ def test_explanation_returns_spoken_script_only_when_key_facts_survive(monkeypat
     assert seen[-1][1]["dialect_hints"][0]["gloss"] == "什么" and "spoken" in seen[-1][0]
     assert tagged["dialectSources"][0]["publisher"].startswith("粤典") and tagged["dialectSources"][0]["url"].startswith("https://words.hk/")
     assert tagged["plain"] == "利息是本金的 3%，按年计算。" and tagged["spoken"].startswith("利息係") and tagged["voiceDialect"] == "yue"
+    assert "像跟熟人说话一样自然、有温度" in seen[-1][0]
     spoken[0] = "利息係本金嘅 5%，按年計。"
     changed = client.post("/api/explain", json={**payload, "question": "利息係乜嘢？", "voiceDialect": "yue"}).json()
     assert "spoken" not in changed and changed["spokenCheck"] == "failed" and changed["plain"] == "利息是本金的 3%，按年计算。"
@@ -419,5 +431,28 @@ def test_explanation_returns_spoken_script_only_when_key_facts_survive(monkeypat
     mandarin = client.post("/api/explain", json={**payload, "question": "利息是什么？", "voiceDialect": "unknown"}).json()
     assert mandarin["voiceDialect"] == "mandarin" and "spoken" not in mandarin
     client.post("/api/explain", json={**payload, "question": "利息是什么？", "voiceDialect": "beijing"})
-    assert "spoken" not in seen[-1][0]
+    assert "增加独立 JSON 字段 spoken" in seen[-1][0] and "北京话" in seen[-1][0]
+    assert "像跟熟人说话一样自然、有温度" in seen[-1][0]
     assert client.post("/api/explain", json={**payload, "question": "利息是什么？", "voiceDialect": "klingon"}).status_code == 400
+
+
+def test_spoken_accepts_equivalent_chinese_numerals():
+    assert explanations.numbers_in("拿到三百元")[0] == ["300"]
+    assert explanations.spoken_keeps_facts("你一年能拿到300元利息。", "你一年就收得到三百蚊利息啦！")
+    assert not explanations.spoken_keeps_facts("你一年能拿到300元利息。", "你一年就收得到五百蚊利息啦！")
+
+
+def test_mandarin_also_gets_a_warm_spoken_script(monkeypatch):
+    seen = []
+
+    async def chat(system, data):
+        seen.append(system)
+        return {"plain": "利息是本金的 3%，按年计算。", "contextual": "本金越多利息越多。", "example": "100 元一年 3 元。",
+                "spoken": "利息就是本金的 3%，一年算下来大概三块钱，听着就明白了。"}
+
+    monkeypatch.setattr(explanations, "chat", chat)
+    payload = {"focus": "利息", "context": "本金用于计算利息。", "mode": "brief",
+               "question": "利息是什么？", "voiceDialect": "mandarin"}
+    result = client.post("/api/explain", json=payload).json()
+    assert result["voiceDialect"] == "mandarin" and result["spoken"].startswith("利息就是")
+    assert "像跟熟人说话一样自然、有温度" in seen[-1] and "普通话" in seen[-1]

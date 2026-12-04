@@ -12,6 +12,10 @@ MODES = dict(plain="用清晰自然的白话解释", brief="用一句简短的�
              points="提取核心观点", cause="区分因果与相关，不确定时说明", terms="解释影响理解的术语",
              analogy="检查用户指定领域是否有可靠的结构相似性", simpler="改用更短的常用词，从第一步重新解释")
 
+# Shared across every dialect (including Mandarin) so spoken replies sound like a
+# person talking to the reader, not a text-to-speech readout of an essay.
+SPOKEN_STYLE = REGISTRY.raw.get("spokenStyle", {}).get("instruction", "")
+
 
 def ca_bundle():
     """Hosted Linux images may ship a certifi bundle that cannot validate the chain."""
@@ -70,10 +74,35 @@ def normalize(value, mode):
     return {"status":"ok",**result}
 
 
+CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
+             "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+CN_UNITS = {"十": 10, "百": 100, "千": 1000, "万": 10000}
+
+
+def chinese_number(value):
+    """Conservatively read a pure Chinese numeral as an integer, else None."""
+    if not value or any(char not in CN_DIGITS and char not in CN_UNITS for char in value):
+        return None
+    total = section = digit = 0
+    for char in value:
+        if char in CN_DIGITS:
+            digit = CN_DIGITS[char]
+        elif char == "万":
+            total += (section + digit) * 10000
+            section = digit = 0
+        else:
+            section += (digit or 1) * CN_UNITS[char]
+            digit = 0
+    return total + section + digit
+
+
 def numbers_in(text):
-    """Digit runs and percent signs are the checkable part of a key fact."""
+    """Digit runs and equivalent Chinese numerals are the checkable facts."""
     import re
-    return sorted(re.findall(r"\d+(?:\.\d+)?", text)), text.count("%")
+    digits = re.findall(r"\d+(?:\.\d+)?", text)
+    words = re.findall(r"[零〇一二两三四五六七八九十百千万]+", text)
+    normalized = digits + [str(value) for word in words if (value := chinese_number(word)) is not None]
+    return sorted(normalized), text.count("%")
 
 
 def spoken_keeps_facts(plain, spoken):
@@ -102,11 +131,12 @@ async def explain(data):
             data = {**data, "dialect_hints": [{k: entry[k] for k in ("term", "variety", "gloss")} for entry in hints]}
         if voice == "auto":
             voice = voice_from_words(data["question"])
-        speakable = (voice in VOICE_LABELS and voice != "mandarin"
+        speakable = (voice in VOICE_LABELS
                      and REGISTRY.by_id[voice]["capabilities"]["spoken"]["status"] != "not-available")
         if speakable:
             system += (" 增加独立 JSON 字段 spoken，用" + VOICE_LABELS[voice] +
-                       "口语讲出相同答案，供语音合成。用自然方言句式，保留关键数字、单位、限定词、条件、否定和结论。"
+                       "口语讲出相同答案，供语音合成。" + SPOKEN_STYLE +
+                       "用自然的当地方言句式，保留关键数字、单位、限定词、条件、否定和结论。"
                        "至多 300 字。若无法可靠改写则用空字符串，不改动普通话文字字段。")
     value = await chat(system, data)
     result = normalize(value, data["mode"])

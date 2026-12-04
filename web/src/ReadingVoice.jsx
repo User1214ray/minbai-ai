@@ -181,7 +181,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
         inputSource:extra.inputSource,dialectSource:extra.dialectSource,inputMethod:extra.inputMethod});
       setMessage('');
       const wantsAudio = !extra.textOnly && Boolean(aloud || extra.inputSource);
-      if (dialect !== 'mandarin' && result.spoken) {
+      if (result.spoken) {
         setNarration({dialect,text:result.spoken,auto:wantsAudio,serial:conversation.length});
         resume();
       } else if (dialect !== 'mandarin') {
@@ -409,7 +409,7 @@ export default function ReadingVoice({text,selection,visibleParagraph,rate,onAud
             {turn.sources.length > 0 || turn.inputSource || turn.spoken ? <details className="reading-voice-sources">
               <summary>查看来源</summary>
               <p>答复由 AI 结合文章生成。</p>
-              {turn.spoken && <p>语音方言 {dialectName(speech,turn.dialect)}，文字为普通话。</p>}
+              {turn.spoken && turn.dialect !== 'mandarin' && <p>语音方言 {dialectName(speech,turn.dialect)}，文字为普通话。</p>}
               {turn.inputSource && <p>录音识别 <a href={turn.inputSource.url} target="_blank" rel="noreferrer">{turn.inputSource.publisher}</a></p>}
               {turn.dialectSource && <p>方言判断 <a href={turn.dialectSource.url} target="_blank" rel="noreferrer">{turn.dialectSource.publisher}</a></p>}
               {turn.inputMethod === 'lexicon' && <p>方言按用词推测，可手动纠正。</p>}

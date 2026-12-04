@@ -17,7 +17,7 @@ const base = process.env.READER_TEST_URL || 'http://127.0.0.1:8091';
 const executablePath = process.env.CHROMIUM_EXECUTABLE || undefined;
 const caps = await (await fetch(base+'/api/v1/capabilities')).json();
 const speech = {...caps.speech, available:true};
-assert.equal(speech.selectable.length,5,'the server publishes the registry to the browser');
+assert.equal(speech.selectable.length,9,'the server publishes the registry to the browser');
 
 const init = ({recognition = true, microphone = true, blockAutoplay = false}) => {
   window.recognitionStarts = 0;

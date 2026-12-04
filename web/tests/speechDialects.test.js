@@ -16,7 +16,7 @@ const speech = {
     {id:'mandarin',name:'普通话',capabilities:{tts:{status:'prototype'},asr:{status:'pending'}},voice:'Cherry'},
     {id:'yue',name:'粤语',capabilities:{tts:{status:'prototype'},asr:{status:'prototype'}},voice:'Rocky'},
     {id:'sichuan',name:'四川话',capabilities:{tts:{status:'pending'},asr:{status:'pending'}},voice:'Eric'},
-    {id:'beijing',name:'北京话',capabilities:{tts:{status:'not-available'},asr:{status:'not-available'}},voice:'Dylan'},
+    {id:'beijing',name:'北京话',capabilities:{tts:{status:'pending'},asr:{status:'pending'}},voice:'Dylan'},
   ],
 };
 
@@ -54,8 +54,9 @@ test('recording paths and errors are reported honestly',()=>{
 });
 
 test('the browser reads every dialect choice from the server capability config',()=>{
-  assert.deepEqual(replyVoiceOptions(speech).map(option=>option.value),[UNKNOWN,'mandarin','yue','sichuan']);
+  assert.deepEqual(replyVoiceOptions(speech).map(option=>option.value),[UNKNOWN,'mandarin','yue','sichuan','beijing']);
   assert.match(replyVoiceOptions(speech)[3].label,/待验证/);
+  assert.match(replyVoiceOptions(speech)[4].label,/待验证/);
   assert.deepEqual(recordingOptions(speech).map(option=>option.value),['auto','yue','sichuan','hokkien','wuu']);
   assert.equal(providerLabel(speech.providers.asr),'阿里云百炼 · qwen3-asr-flash');
   assert.equal(providerSource(speech,'tts').url,'https://help.aliyun.com/tts');

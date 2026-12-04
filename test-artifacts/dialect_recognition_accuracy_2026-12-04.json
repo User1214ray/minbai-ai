@@ -1,0 +1,136 @@
+{
+  "summary": {
+    "timestamp": "2026-12-04T23:41:54+08:00",
+    "registry_version": "1.2.0",
+    "asr_model": "qwen3-asr-flash",
+    "dialect_id_model": "qwen3-omni-flash",
+    "sample_count": 5,
+    "asr_exact_match": 1,
+    "asr_mean_cer": 0.2677,
+    "dialect_id_correct": 3,
+    "app_acceptable_count": 3,
+    "note": "5 条异构 smoke test（其中普通话为合成音频），不构成生产准确率；严格 CER 不做繁简/方言用字归一化；直接调用适配器，绕过应用端 12s/410KB 校验。"
+  },
+  "records": [
+    {
+      "file": "mandarin_sapi.wav",
+      "dialect": "普通话（合成）",
+      "language_hint": "mandarin",
+      "bytes": 489780,
+      "app_acceptable": false,
+      "app_validation": "录音过大，最长 12 秒。",
+      "source": {
+        "source": "Windows SAPI zh-CN Huihui 合成语音（非真人录音）",
+        "license": "local synthetic test audio",
+        "source_type": "tts_pipeline_smoke"
+      },
+      "expected": "帮我解释一下这份通知。申请人必须在二零二六年十二月十五日前提交申请，补贴金额是五千元。",
+      "asr_latency_ms": 1177,
+      "transcript": "帮我解释一下这份通知，申请人必须在二零二六年十二月十五日前提交申请，补贴金额是五千元。",
+      "asr_language_tags": [
+        "zh"
+      ],
+      "cer": 0.0,
+      "exact_match": true,
+      "dialect_id_latency_ms": 1390,
+      "dialect_id": "mandarin",
+      "dialect_id_correct": true
+    },
+    {
+      "file": "cantonese_yue_long.wav",
+      "dialect": "粤语",
+      "language_hint": "yue",
+      "bytes": 571244,
+      "app_acceptable": false,
+      "app_validation": "录音过大，最长 12 秒。",
+      "source": {
+        "source": "Real human recording in the official Cantonese ASR evaluation benchmark.",
+        "license": "CC BY-NC 4.0",
+        "source_type": "real_human_smoke"
+      },
+      "expected": "第一就系我哋重视嘅系博雅教育啦咁当然有啲院校呢系更加重视呢一样嘢相对于其他学科譬如中大呢个所谓嘅果个common education果个emphasis呢系放得更加之高又或者譬如岭南干嘅一个civic humanities college其实香港都有",
+      "asr_latency_ms": 1371,
+      "transcript": "第一就係我哋重視嘅系博雅教育啦，咁當然有啲院校咧系更加重視呢樣嘢，相對於其他學科，譬如中大對呢個所謂嘅嗰個common education嗰個emphasis咧，系放得更加之高，又或者譬如嶺南咁嘅一個civic humanities college，其實香港都有。",
+      "asr_language_tags": [
+        "yue"
+      ],
+      "cer": 0.1803,
+      "exact_match": false,
+      "dialect_id_latency_ms": 2574,
+      "dialect_id": "yue",
+      "dialect_id_correct": true
+    },
+    {
+      "file": "sichuan_wsc_eval.wav",
+      "dialect": "四川话",
+      "language_hint": "sichuan",
+      "bytes": 35884,
+      "app_acceptable": true,
+      "app_validation": null,
+      "source": {
+        "source": "Real human recording in the official WSC-Eval Sichuanese ASR benchmark.",
+        "license": "Apache-2.0",
+        "source_type": "real_human_smoke"
+      },
+      "expected": "他骂哪个安",
+      "asr_latency_ms": 513,
+      "transcript": "他骂哪个？",
+      "asr_language_tags": [
+        "zh"
+      ],
+      "cer": 0.2,
+      "exact_match": false,
+      "dialect_id_latency_ms": 739,
+      "dialect_id": "unknown",
+      "dialect_id_correct": false
+    },
+    {
+      "file": "wuyu_shanghainese_prompt.wav",
+      "dialect": "上海话",
+      "language_hint": "wuu",
+      "bytes": 219564,
+      "app_acceptable": true,
+      "app_validation": null,
+      "source": {
+        "source": "Official recorded speaker-prompt audio used as input to the Wu TTS examples; not a generated inference output.",
+        "license": "Apache-2.0",
+        "source_type": "real_human_smoke"
+      },
+      "expected": "最少辰光阿拉是做撒呃喃，有钞票就是到银行里保本保息。",
+      "asr_latency_ms": 877,
+      "transcript": "最早辰光，阿拉是做啥的呢？有钞票了是到银行里，保本保息。",
+      "asr_language_tags": [
+        "zh"
+      ],
+      "cer": 0.2083,
+      "exact_match": false,
+      "dialect_id_latency_ms": 1130,
+      "dialect_id": "wuu",
+      "dialect_id_correct": true
+    },
+    {
+      "file": "minnan_taiwan_official.mp3",
+      "dialect": "闽南语",
+      "language_hint": "hokkien",
+      "bytes": 78414,
+      "app_acceptable": true,
+      "app_validation": null,
+      "source": {
+        "source": "Human Common Voice nan-tw volunteer clip, packaged in the official Taiwan ADI Hokkien test split.",
+        "license": "TRAIL – TWM Responsible AI License v0.1 (2025-09-30), TRAIL-D dataset terms",
+        "source_type": "real_human_smoke"
+      },
+      "expected": "無一下著",
+      "asr_latency_ms": 649,
+      "transcript": "无一个对。",
+      "asr_language_tags": [
+        "zh"
+      ],
+      "cer": 0.75,
+      "exact_match": false,
+      "dialect_id_latency_ms": 807,
+      "dialect_id": "unknown",
+      "dialect_id_correct": false
+    }
+  ]
+}

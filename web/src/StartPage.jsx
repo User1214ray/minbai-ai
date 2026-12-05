@@ -2,6 +2,7 @@ import React, {useRef, useState} from 'react';
 import {parseText, readLocalFile} from './workspace.js';
 import {MascotHero} from './Mascot.jsx';
 import {samples} from './samples.js';
+import ZhihuAuthorization from './ZhihuAuthorization.jsx';
 
 export default function StartPage({onRead, onResume, notice}) {
   const [title,setTitle] = useState('');
@@ -54,6 +55,7 @@ export default function StartPage({onRead, onResume, notice}) {
       {error && <p role="alert" className="notice">{error}</p>}
       {notice && <p role="status" className="notice">{notice}</p>}
     </form>
+    <ZhihuAuthorization/>
     <section className="samples" aria-label="示例文章">
       <h2>示例文章（示例内容，非实时 AI 输出）</h2>
       <div className="sample-list">{samples.map(sample=>

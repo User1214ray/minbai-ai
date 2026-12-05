@@ -16,6 +16,7 @@ from dialect_registry import REGISTRY
 from reading_audio import (ASR_LANGUAGES, DIRECT_LANGUAGES, SPEAKABLE, capabilities as speech_capabilities,
                            synthesize, transcribe, understand)
 from simplification import MAX_CHARS, simplify
+from zhihu_oauth import router as zhihu_oauth_router
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -36,6 +37,7 @@ def load_env_file():
 load_env_file()
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(zhihu_oauth_router)
 windows = OrderedDict()
 media_windows = OrderedDict()
 speech_windows = OrderedDict()

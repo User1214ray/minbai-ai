@@ -1,7 +1,9 @@
+from importlib import reload
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from main import app
@@ -41,7 +43,7 @@ def test_disabled_and_cross_origin_start(browser, monkeypatch):
     assert browser.post("/auth/zhihu/start", headers={"Origin": ORIGIN}).status_code == 503
 
 
-@pytest.mark.parametrize("state_kind", ["missing", "wrong", "wrong_browser"])
+@pytest.mark.parametrize("state_kind", ["missing", "wrong", "wrong_browser", "forged_cookie", "expired_cookie"])
 def test_unbound_callback_stops_before_exchange(browser, monkeypatch, state_kind):
     import zhihu_oauth
 
@@ -56,6 +58,15 @@ def test_unbound_callback_stops_before_exchange(browser, monkeypatch, state_kind
         params["state"] = actual
     elif state_kind == "wrong":
         params["state"] = "mismatch"
+    elif state_kind == "forged_cookie":
+        signed = browser.cookies.get(zhihu_oauth.PENDING_COOKIE)
+        browser.cookies.clear()
+        browser.cookies.set(zhihu_oauth.PENDING_COOKIE, signed[:-1] + ("0" if signed[-1] != "0" else "1"),
+                            domain="reader.example", path="/")
+        params["state"] = actual
+    elif state_kind == "expired_cookie":
+        monkeypatch.setattr(zhihu_oauth, "time", lambda: 10**12)
+        params["state"] = actual
     response = browser.get("/auth/callback", params=params)
     assert response.headers["location"] == "/?zhihu_auth=unverified"
     assert response.headers["referrer-policy"] == "no-referrer"
@@ -81,6 +92,29 @@ def test_verified_exchange_is_single_use_and_logout_ends_session(browser, monkey
     assert exchanged == [("test-app", "test-key", CALLBACK, "one-time-value")]
     assert browser.post("/auth/zhihu/logout", headers={"Origin": ORIGIN}).headers["location"] == "/"
     assert browser.get("/api/v1/auth/zhihu").json()["connected"] is False
+
+
+def test_pending_authorization_can_resume_after_process_restart(browser, monkeypatch):
+    import zhihu_oauth
+
+    state = begin(browser)
+    pending_cookie = browser.cookies.get(zhihu_oauth.PENDING_COOKIE)
+    reloaded = reload(zhihu_oauth)
+    restarted_app = FastAPI()
+    restarted_app.include_router(reloaded.router)
+
+    async def exchange(_config, code):
+        assert code == "cold-start-code"
+        return 600
+
+    monkeypatch.setattr(reloaded, "exchange", exchange)
+    with TestClient(restarted_app, base_url=ORIGIN, follow_redirects=False) as restarted:
+        restarted.cookies.set(reloaded.PENDING_COOKIE, pending_cookie, domain="reader.example", path="/")
+        probe = restarted.head("/auth/callback", params={"code": "cold-start-code", "state": state})
+        assert probe.status_code == 200
+        assert probe.headers["cache-control"] == "no-store"
+        response = restarted.get("/auth/callback", params={"code": "cold-start-code", "state": state})
+        assert response.headers["location"] == "/?zhihu_auth=connected"
 
 
 @pytest.mark.parametrize("upstream", [{"code": 20000, "data": {"access_token": "discard-me", "expires_in": 3600}},

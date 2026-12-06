@@ -51,6 +51,8 @@ def test_command_endpoint_validates_and_reuses_explanation(monkeypatch):
 
 
 def test_screen_endpoint_bounds_input_and_reports_configuration(monkeypatch):
+    monkeypatch.setenv("READER_AI_API_KEY", "unit-test-only")
+    monkeypatch.setenv("READER_AI_MODEL", "unit-test-model")
     monkeypatch.delenv("READER_VISION_MODEL",raising=False)
     client = TestClient(main.app)
     assert client.get("/api/v1/capabilities").json()["screen"] is False

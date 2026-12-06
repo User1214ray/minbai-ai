@@ -1,5 +1,6 @@
 """Official Zhihu search. Only validated original answer links leave the adapter."""
 import asyncio
+from html import unescape
 from collections import OrderedDict
 import os
 import re
@@ -46,7 +47,12 @@ def filter_answers(items):
         match = re.fullmatch(r"/(?:question/\d+/)?answer/(\d+)/?",parts.path)
         if match and match[1] not in seen:
             seen.add(match[1])
-            result.append({"title":title,"url":url})
+            source = {"title":title[:300],"url":url}
+            summary = item.get("ContentText")
+            if isinstance(summary, str) and summary.strip():
+                # Remove search highlight markup; never render upstream HTML.
+                source["summary"] = unescape(re.sub(r"<[^>]*>", "", summary[:12000])).strip()[:1600]
+            result.append(source)
     return result
 
 

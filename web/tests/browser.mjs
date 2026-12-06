@@ -16,6 +16,7 @@ try {
     const posts = [], errors = [];
     page.on('request', req=>{if(req.method()==='POST') posts.push(req);});
     page.on('pageerror',error=>errors.push(error.message));
+    await page.route('**/api/grounded-explain', route=>route.fulfill({json:{status:'ok',plain:'缓存的解释',contextual:'结合原文',example:'例子',grounding:'unavailable',sources:[],sourceNotice:'未引用知乎'}}));
     await page.route('**/api/simplify', async route=>{
       const payload = route.request().postDataJSON();
       assert.ok(payload.text.length > 10);
@@ -31,6 +32,7 @@ try {
     await page.getByRole('button',{name:'开始阅读'}).click();
     await page.getByRole('heading',{name:samples[0].title,exact:true}).waitFor();
 
+    assert.equal(posts.length,0,'reading alone sends no content');
     const term = page.locator('#paragraph-1 button').filter({hasText:/^缓存$/}).first();
     if (mobile) {
       // A mouse can hover even when touch is the primary input, including in a narrow pane.
@@ -72,7 +74,8 @@ try {
       await page.keyboard.press('Escape');
       assert.ok(await term.evaluate(element=>element===document.activeElement));
     }
-    assert.equal(posts.length,0,'no request is sent while only reading');
+    assert.equal(posts.filter(req=>req.url().endsWith('/api/grounded-explain')).length,1,'explicit term activation requests grounded explanation');
+    posts.length=0;
 
     if (mobile) {
       await page.locator('.toolbar').waitFor();

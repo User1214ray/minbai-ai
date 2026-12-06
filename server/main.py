@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from explanations import MODES, chat, explain
+from grounded import grounded_explain
 from discovery import discover
 from sources import cached_search, public_term
 from commands import MAX_COMMAND, resolve
@@ -181,7 +182,7 @@ async def reading_speech(action:str, request:Request):
 
 @app.post("/api/{action}")
 async def submit(action:str,request:Request):
-    if action not in ("sources","explain","concepts","simplify"):
+    if action not in ("sources","explain","concepts","simplify","grounded-explain"):
         return error("接口不存在。",404)
     length = request.headers.get("content-length","")
     if length.isdecimal() and (len(length)>8 or int(length)>BYTE_LIMIT):
@@ -191,7 +192,16 @@ async def submit(action:str,request:Request):
     data, failure = await read_payload(request)
     if failure is not None:
         return failure
-    if action=="sources":
+    if action=="grounded-explain":
+        focus, context, query, mode = (data.get("focus"), data.get("context"), data.get("query"), data.get("mode", "plain"))
+        if (set(data)-{"focus","context","query","mode"}
+                or not all(isinstance(v,str) for v in (focus,context,query,mode))
+                or not 1<=len(focus)<=48 or not focus.strip() or len(context)>1600
+                or focus not in context or not public_term(query) or focus not in query
+                or mode not in ("plain","simpler")):
+            return error("请选择原文中的简短词语后重试。",400)
+        result = await grounded_explain({"focus":focus,"context":context,"query":query,"mode":mode})
+    elif action=="sources":
         term = data.get("term")
         if set(data)!={"term"} or not public_term(term) or not term.strip():
             return error("仅支持查询简短的公开知识概念。",400)

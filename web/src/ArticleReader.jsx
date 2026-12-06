@@ -20,7 +20,7 @@ function ConceptContent({concept, simpled, busy, failure, onSimpler, onDeep, onC
   useEffect(()=>()=>speech.current?.stop(),[]);
   function speak() {
     if (speech.current) {speech.current.stop();speech.current = null;setNotice('');return;}
-    const text = [concept.term,simpled?.plain ?? concept.plain,concept.contextual,concept.example]
+    const text = [concept.term,simpled?.plain ?? concept.plain,simpled?.contextual ?? concept.contextual,simpled?.example ?? concept.example]
       .filter(Boolean).join('。');
     const result = readAloud(text,{onEnd:message=>{speech.current = null;setNotice(message || '');}});
     if (result.status === 'ok') {speech.current = result;setNotice('正在朗读');}
@@ -35,18 +35,24 @@ function ConceptContent({concept, simpled, busy, failure, onSimpler, onDeep, onC
       </div>
     </header>
     <p className="concept-plain">{simpled?.plain ?? concept.plain}</p>
-    {simpled && <p className="hint">已换成更简单的说法（AI 整理）</p>}
+    {simpled && <p className="hint">{simpled.grounding === 'zhihu' ? '结合知乎摘要的 AI 解释' : 'AI 解释 · 未引用知乎'}</p>}
     <h4>在这篇文章里</h4>
     <blockquote>{concept.quote}</blockquote>
     <p>{simpled?.contextual ?? concept.contextual}</p>
-    {concept.example && <details><summary>举个例子</summary><p>{concept.example}</p></details>}
+    {(simpled?.example || concept.example) && <details><summary>举个例子</summary><p>{simpled?.example ?? concept.example}</p></details>}
     <div className="actions">
       <button disabled={busy} onClick={onSimpler}>{busy ? '正在解释这个词…' : '再简单一点'}</button>
       <button onClick={onDeep}>结合原文深入理解</button>
     </div>
     {failure && <p role="status">{failure} <button onClick={onSimpler}>重试</button></p>}
     <div role="status">{notice}</div>
-    <SourcePanel query={concept.query}/>
+    {simpled?.grounding ? <section className="source-panel" aria-label="解释来源">
+      <h4>解释来源</h4><p className="hint">{simpled.sourceNotice}</p>
+      {simpled.sources?.map(source=><div key={source.url}>
+        <a href={source.url} target="_blank" rel="noopener noreferrer">[{source.id}] {source.title} ↗</a>
+        <details><summary>查看引用摘要（非全文）</summary><p>{source.summary}</p></details>
+      </div>)}
+    </section> : <><p className="hint">点击词语后，将向知乎查询这个概念，并把相关摘要与附近原文发送给模型生成解释。</p><SourcePanel query={concept.query}/></>}
   </>;
 }
 
@@ -127,6 +133,7 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
   const [failure,setFailure] = useState('');
   const [current,setCurrent] = useState(0);
   const discoveryRequest = useRef(null);
+  const explanationRequest = useRef(null);
   const body = useRef(null);
   const panel = useRef(null);
   const delay = useRef(0);
@@ -163,7 +170,7 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
     clearTimeout(hover.current);
     setSheet(null);
     setActive({concept,paragraph,anchor,pinned});
-    setSimpled(cache.get(concept.term) || null);
+    setSimpled(cache.get(concept.query + '\n' + paragraph) || null);
     setFailure('');
   }
   function hoverOpen(concept, paragraph, event) {
@@ -212,15 +219,27 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
   }, [active]);
   useEffect(() => () => {clearTimeout(delay.current);clearTimeout(hover.current);}, []);
 
-  async function simpler(concept, paragraph) {
-    setBusy(true);
-    setFailure('');
-    const result = await explainPassage({focus:concept.term,context:paragraph,mode:'simpler',domain:''});
+  const chosen = sheet || active;
+  useEffect(() => {
+    explanationRequest.current?.abort();
+    setBusy(false);
+    if (chosen && (sheet || active?.pinned)) simpler(chosen.concept, chosen.paragraph, 'plain');
+    return () => explanationRequest.current?.abort();
+  }, [chosen?.concept, chosen?.paragraph, active?.pinned, Boolean(sheet)]);
+
+  async function simpler(concept, paragraph, mode = 'simpler') {
+    explanationRequest.current?.abort();
+    const request = new AbortController(); explanationRequest.current = request;
+    const key = concept.query + '\n' + paragraph;
+    if (mode === 'plain' && cache.get(key)) {setSimpled(cache.get(key));setBusy(false);return;}
+    setBusy(true); setFailure('');
+    const start = Math.max(0, paragraph.indexOf(concept.term) - 600);
+    const context = paragraph.slice(start, start + 1600);
+    const result = await explainPassage({focus:concept.term,context,mode,query:concept.query}, {signal:request.signal});
+    if (request.signal.aborted || explanationRequest.current !== request) return;
     setBusy(false);
     if (result.status === 'ok') {
-      const value = {plain:result.plain,contextual:result.contextual};
-      cache.put(concept.term,value);
-      setSimpled(value);
+      cache.put(key,result); setSimpled(result);
     } else setFailure(result.message);
   }
 
@@ -312,7 +331,7 @@ export default function ArticleReader({title, text, mode, simplified, marked, on
                         } else {
                           setActive(null);
                           setSheet({concept,paragraph,anchor:event.currentTarget});
-                          setSimpled(cache.get(concept.term) || null);
+                          setSimpled(cache.get(concept.query + '\n' + paragraph) || null);
                           setFailure('');
                         }
                       }}>{value}</button>
